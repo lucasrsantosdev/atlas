@@ -1517,7 +1517,9 @@ abra outro terminal
 cd C:\Users\G2Y8\Documents\atlas\integrations\atlas-web\frontend
 
 npm run dev -- --host 127.0.0.1 --port 5173
+Set-Location "$env:USERPROFILE\PROJETOS\atlas\integrations\atlas-web\frontend"
 
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
 ### Observações
