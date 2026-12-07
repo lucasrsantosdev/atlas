@@ -107,9 +107,9 @@ Iniciar domínio web:
 
 ## 9. Estado e evidência desta entrega
 
-O código contém compactação local determinística, comparação de tokens/custos, pesquisa DuckDuckGo sem serviço auxiliar, leitura HTTP e automação Playwright. A suíte existente não foi executada nesta alteração. Não foi feita chamada real à busca, inferência Ollama ou navegação; isso permanece como gate de validação local.
+O código contém compactação local determinística, comparação estimada de tokens/custos, pesquisa DuckDuckGo sem serviço auxiliar, leitura HTTP, automação Playwright e respostas incrementais na interface web. A suíte automatizada foi executada durante a implementação do streaming: `npm test` passou com 16 testes, sem falhas. Também passaram as verificações de sintaxe dos módulos alterados e `git diff --check`. Um smoke de integração local confirmou a requisição de streaming ao Ollama simulado, os eventos SSE, a conclusão do ciclo e a retomada de eventos por `Last-Event-ID`.
 
-Próximos gates: instalar Playwright/Chromium se Edge não estiver disponível; pesquisar DuckDuckGo, abrir um resultado e inspecionar snapshot; abrir uma página solicitada e confirmar que click/fill exigem aprovação; criar um histórico longo e conferir preservação de instruções, pares recentes e a separação entre o histórico canônico e o prompt enviado.
+Próximos gates: repetir uma tarefa curta de código pela interface web com o modelo local; testar pesquisa e abertura de página reais; abrir uma página solicitada e confirmar que click/fill exigem aprovação; criar um histórico longo e conferir preservação de instruções, pares recentes e a separação entre o histórico canônico e o prompt enviado.
 
 Limitações: o cenário sem compactação é estimado por caracteres/4 e custos são equivalentes a uma tarifa de referência, não cobrança real do Ollama. A busca HTML depende do DuckDuckGo e pode sofrer rate limit. O parser HTTP é leve e não roda JavaScript; páginas dinâmicas usam Playwright. Modelos locais variam na seleção de ferramentas. A automação usa um perfil Playwright separado, não a sessão já aberta no Edge.
 
@@ -141,4 +141,10 @@ O servidor faz bind somente em loopback por padrão, valida o `Origin` contra os
 
 ### Evidência e gate seguinte
 
-A implementação adiciona a UI estática, API local, persistência de sessões por workspace, catálogo de modelos Ollama, seleção de domínio, controles de orçamento e políticas de aprovação; a marca usada é `public/assets/atlas-logo.png`. O CLI continua com `npm start`. Validações pendentes antes de declarar a interface pronta: verificar sintaxe dos módulos e scripts, abrir a UI localmente, conectar a um Ollama disponível e percorrer um Chat com busca e uma tarefa curta no Agente. A suíte completa e inferência E2E não são declaradas como executadas neste registro.
+A implementação adiciona a UI estática, API local, persistência de sessões por workspace, catálogo de modelos Ollama, seleção de domínio, controles de orçamento e políticas de aprovação; a marca usada é `public/assets/atlas-logo.png`. O CLI continua com `npm start`.
+
+### Validação real do streaming na interface
+
+Em 07/12/2026, foi concluído um teste manual na interface web com `gemma4:e4b` usando o pedido “Explique como funcionam os harnesses de IA e pesquise fontes recentes.” O modo Chat consultou a web, executou uma chamada `web_search`, recebeu cinco resultados e continuou a conversa com o modelo até entregar a resposta final. A sessão terminou como `completed`, em duas chamadas ao modelo e duas etapas, com 2.810 tokens reportados (1.101 de entrada e 1.709 de saída). O usuário confirmou que a resposta incremental funcionou corretamente na interface.
+
+Esse teste confirma o caminho real de streaming, a continuação após o resultado de ferramenta e a entrega final no Chat. O arquivo da sessão guarda o resultado e os contadores de tokens, mas não persiste os tempos de cabeçalho/primeiro texto/fim; esses tempos são emitidos como eventos de progresso durante a execução. Portanto, este teste não permite comparar numericamente o tempo até o primeiro texto nem medir redução do tempo total. O próximo gate é validar uma tarefa curta no modo Agente e, se necessário, persistir essas métricas para comparação futura.
