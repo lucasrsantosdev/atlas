@@ -12,20 +12,20 @@ O artigo desenvolve essa estrutura por etapas: loop, ferramentas, registry, limi
 
 ## 2. Transporte local
 
-O modelo roda no Ollama pelo endpoint local compatível com Messages em http://localhost:11434/v1/messages. O harness não chama a Anthropic e não depende do SDK Anthropic. O cliente envia system, messages, tools, model, max_tokens, temperature e stream=false.
+O modelo roda no Ollama pelo endpoint local compatível com Messages em http://localhost:11434/v1/messages. O harness não chama a Anthropic e não depende do SDK Anthropic. A interface web envia `stream=true` e consome os eventos SSE do modelo; o CLI preserva o modo de resposta completa (`stream=false`). Ambos usam system, messages, tools, model, max_tokens e temperature.
 
 Ollama documenta mensagens, tool calling e tool results para modelos compatíveis. O suporte a tools depende do modelo; o harness não consegue obrigá-lo a gerar tool_use. O endpoint local não oferece prompt caching Anthropic nem contagem exata de tokens. [Documentação oficial do Ollama](https://docs.ollama.com/api/anthropic-compatibility)
 
 ## 3. Ciclo comum
 
 1. Acrescentar o pedido ao histórico da sessão.
-2. Enviar o prompt de sistema, histórico e schemas do domínio ativo ao Ollama.
+2. Enviar o prompt de sistema, histórico e schemas do domínio ativo ao Ollama. Na interface web, o texto chega incrementalmente e aparece enquanto o modelo gera a resposta.
 3. Persistir a resposta completa do assistente.
 4. Se vier tool_use, validar argumentos, aplicar aprovação e executar as ferramentas registradas.
 5. Enviar todos os resultados correspondentes em uma mensagem user e pedir a próxima decisão.
 6. Se a resposta for final, verificar conclusão quando houver um verificador configurado.
 
-O loop executa todos os blocos de ferramenta na ordem recebida. A próxima inferência ocorre depois que o lote inteiro retorna, como no workshop. O modelo deve agrupar apenas chamadas independentes; a descrição das ferramentas orienta essa escolha.
+O loop executa todos os blocos de ferramenta na ordem recebida. A próxima inferência ocorre depois que o lote inteiro retorna, como no workshop. O modelo deve agrupar apenas chamadas independentes; a descrição das ferramentas orienta essa escolha. No streaming, o parser reconstrói blocos de texto, pensamento e chamadas de ferramenta. Argumentos JSON parciais nunca chegam ao dispatcher: o Atlas espera `message_stop`, valida o JSON completo e só então processa `tool_use`. Se o fluxo termina incompleto ou inválido, o conteúdo parcial é descartado. O texto visível é transmitido à interface; blocos `thinking` não são expostos.
 
 ## 4. Domínios e ferramentas
 
@@ -123,7 +123,7 @@ As três políticas na barra do compositor são: `selective` (somente ferramenta
 
 Projetos são pastas absolutas registradas na configuração local. Cada projeto usa `.agent-harness/sessions` sob seu workspace. A opção “Sem projeto” usa `%LOCALAPPDATA%/AtlasAgentHarness/workspaces/sem-projeto`; as configurações ficam em `%LOCALAPPDATA%/AtlasAgentHarness/settings.json`. O modelo escolhido fica no `localStorage` do navegador.
 
-Os eventos visíveis refletem ações verificáveis do harness: inferência iniciada/concluída, ferramenta solicitada/executada, fase, aprovação, falha, verificação, orçamento e compactação. A interface filtra blocos privados de `thinking`; ela mostra progresso e evidências, não cadeia de pensamento interna.
+Os eventos visíveis refletem ações verificáveis do harness: inferência iniciada/concluída, cabeçalhos recebidos, texto em geração, ferramenta solicitada/executada, fase, aprovação, falha, verificação, orçamento e compactação. Para chamadas web, o Atlas registra o tempo até os cabeçalhos, até o primeiro texto e até o fim da resposta; isso diferencia espera inicial de geração lenta. A interface filtra blocos privados de `thinking`; ela mostra o texto da resposta e o progresso, não cadeia de pensamento interna. Se o Ollama não responder como `text/event-stream`, o cliente aceita uma resposta JSON completa como fallback, sem atualização incremental.
 
 ### Endpoints locais
 

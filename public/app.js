@@ -305,6 +305,8 @@ function appendActivity(text, icon = '·', error = false, detail = '') {
 
 const progressLabels = {
   inference_started: ['Consultando o modelo', '◌'],
+  inference_stream_open: ['Ollama iniciou o fluxo', '↘'],
+  inference_stream_unavailable: ['O servidor não enviou fluxo contínuo', '·'],
   model_response: ['O modelo respondeu; avaliando o próximo passo', '✧'],
   tool_started: ['Preparando uma ferramenta', '⌘'],
   tool_completed: ['Ferramenta concluída', '✓'],
@@ -323,9 +325,33 @@ const progressLabels = {
 };
 
 function handleProgress(data) {
+  if (data.kind === 'inference_started') {
+    $('#streaming-response-text').textContent = '';
+    $('#streaming-response').classList.add('hidden');
+  } else if (data.kind === 'inference_text_delta') {
+    const preview = $('#streaming-response-text');
+    const response = $('#streaming-response');
+    response.classList.remove('hidden');
+    preview.textContent = `${preview.textContent}${data.text || ''}`.slice(-16_000);
+    response.scrollTop = response.scrollHeight;
+    const conversation = $('#conversation');
+    if (conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight < 180) conversation.scrollTop = conversation.scrollHeight;
+    return;
+  } else if (data.kind === 'inference_failed') {
+    $('#streaming-response-text').textContent = '';
+    $('#streaming-response').classList.add('hidden');
+  }
   const [base, icon] = progressLabels[data.kind] || [String(data.kind || 'Atlas trabalhando'), '·'];
   let detail = '';
   if (data.kind === 'inference_started') detail = `etapa ${data.step}; contexto estimado ${data.estimatedInputTokens} tokens`;
+  else if (data.kind === 'inference_stream_open') detail = `cabeçalhos em ${(Number(data.headersMs) / 1000).toFixed(2)} s; recebendo conteúdo`;
+  else if (data.kind === 'inference_stream_unavailable') detail = 'o resultado será exibido quando a resposta completa chegar';
+  else if (data.kind === 'model_response' && data.streamTimings) {
+    const timing = data.streamTimings;
+    const total = (Number(timing.durationMs) / 1000).toFixed(1);
+    const first = Number(timing.firstTextMs) > 0 ? `; primeiro texto em ${(Number(timing.firstTextMs) / 1000).toFixed(1)} s` : '';
+    detail = `resposta completa em ${total} s${first}`;
+  }
   else if (data.kind === 'tool_completed' || data.kind === 'tool_started' || data.kind === 'tool_failed') detail = data.tool;
   else if (data.kind === 'phase_started') detail = `tentativa ${data.attempt}/${data.maxAttempts}`;
   else if (data.kind === 'inference_failed') {
@@ -359,6 +385,8 @@ async function sendMessage() {
   optimistic.append(optimisticBody);
   $('#message-list').append(optimistic);
   $('#activity-list').replaceChildren();
+  $('#streaming-response-text').textContent = '';
+  $('#streaming-response').classList.add('hidden');
   $('#activity-panel').classList.remove('hidden');
   $('#activity-title').textContent = mode === 'chat' ? 'Atlas está respondendo' : 'Atlas está trabalhando';
   $('#send-button').disabled = true;
@@ -393,6 +421,8 @@ function connectTask(taskId) {
   source.addEventListener('approval_required', event => showApproval(JSON.parse(event.data)));
   source.addEventListener('result', async event => {
     const result = JSON.parse(event.data);
+    $('#streaming-response-text').textContent = '';
+    $('#streaming-response').classList.add('hidden');
     $('#activity-title').textContent = result.status === 'completed' ? 'Tarefa concluída' : result.status === 'paused' ? 'Tarefa pausada' : 'Tarefa encerrada';
     if (result.status !== 'completed' && result.text) appendActivity(result.text, result.status === 'paused' ? '!' : '·', result.status === 'paused');
     try {

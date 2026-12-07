@@ -33,6 +33,38 @@ test('executes all tool_use blocks and returns one matching tool_result message 
   assert.equal(client.requests[1].messages.at(-2).role, 'assistant');
 });
 
+test('forwards streamed visible text and waits for the complete response before executing tools', async () => {
+  let streamFinished = false;
+  const progress = [];
+  const registry = emptyRegistry().register({
+    name: 'lookup', description: 'Look up a value', input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
+    execute: async () => { assert.equal(streamFinished, true); return { content: 'looked up' }; },
+  });
+  let calls = 0;
+  const client = {
+    async createMessage(request) {
+      calls += 1;
+      assert.equal(request.stream, true);
+      request.onStream({ type: 'thinking_delta' });
+      request.onStream({ type: 'text_delta', text: calls === 1 ? 'Working ' : 'Done.' });
+      if (calls === 1) {
+        streamFinished = true;
+        return reply('tool_use', [call('stream-call', 'lookup')]);
+      }
+      return reply('end_turn', [{ type: 'text', text: 'Done.' }]);
+    },
+  };
+
+  const result = await runAgent({
+    client, model: 'gemma4:e4b', registry, history: [], goal: 'Look up then answer.', streamResponses: true,
+    onEvent: (name, data) => progress.push({ name, data }),
+  });
+
+  assert.equal(result.status, 'completed');
+  assert.deepEqual(progress.filter(item => item.name === 'inference_text_delta').map(item => item.data.text), ['Working ', 'Done.']);
+  assert.equal(progress.some(item => JSON.stringify(item).includes('private')), false);
+});
+
 test('returns tool errors to the model instead of swallowing them', async () => {
   const registry = emptyRegistry();
   registry.register({ name: 'fails', description: 'Always fails', input_schema: { type: 'object', properties: {}, required: [] }, execute: async () => { throw new Error('visible failure'); } });

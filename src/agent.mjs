@@ -89,7 +89,7 @@ function lastToolBatchFailed(history) {
   return !!results?.content.some(block => block?.type === 'tool_result' && block.is_error);
 }
 
-async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
+async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
   const startedAt = Date.now();
   onEvent('tool_started', { tool: call.name, toolUseId: call.id });
   let contentText = '';
@@ -143,7 +143,7 @@ async function executeToolCall({ call, client, model, registry, io, budget, limi
           system: `${system}\n\nYou are a phase worker. Complete only the supplied phase and return a concise note with evidence. This phase has a strict step budget; if you cannot complete it, state the blocker instead of guessing.`,
           io, budget, limits: { ...limits, maxSteps: phaseStepLimit, maxTotalTokens: phaseTokenLimit }, approvalMode,
           numCtx, compactAtTokens, costRates, maxTokens, temperature,
-          enablePhases: false, phaseDepth: phaseDepth + 1, onEvent, onCheckpoint: phaseCheckpoint, signal,
+          enablePhases: false, phaseDepth: phaseDepth + 1, streamResponses, onEvent, onCheckpoint: phaseCheckpoint, signal,
         });
         const usedSteps = budget.steps - phaseStepStart;
         const usedTokens = budget.tokens - phaseTokenStart;
@@ -195,6 +195,7 @@ export async function runAgent({
   temperature = 0.2,
   enablePhases = true,
   phaseDepth = 0,
+  streamResponses = false,
   verify,
   onEvent = () => {},
   onCheckpoint = async () => {},
@@ -213,7 +214,7 @@ export async function runAgent({
       const resultMessage = pending.resultMessage || { role: 'user', content: [] };
       if (!pending.resultMessage) history.splice(pending.assistantIndex + 1, 0, resultMessage);
       for (const call of pending.calls) {
-        resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
+        resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
         await onCheckpoint({ history, budget, status: 'running' });
       }
       continue;
@@ -262,8 +263,33 @@ export async function runAgent({
       onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens, numCtx, toolCount: toolSchemas.length, retry: retriesUsed });
       await onCheckpoint({ history, budget, status: 'running' });
       const inferenceStartedAt = Date.now();
+      let pendingStreamText = '';
+      let lastStreamFlushAt = 0;
+      const flushStreamText = () => {
+        if (!pendingStreamText) return;
+        onEvent('inference_text_delta', { model, step: budget.steps, retry: retriesUsed, text: pendingStreamText });
+        pendingStreamText = '';
+        lastStreamFlushAt = Date.now();
+      };
       try {
-        response = await client.createMessage({ model, maxTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal });
+        response = await client.createMessage({
+          model, maxTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
+          stream: streamResponses,
+          onStream: streamResponses ? event => {
+            if (event.type === 'stream_open') {
+              onEvent('inference_stream_open', { model, step: budget.steps, retry: retriesUsed, headersMs: event.headersMs });
+              return;
+            }
+            if (event.type === 'stream_unavailable') {
+              onEvent('inference_stream_unavailable', { model, step: budget.steps, retry: retriesUsed, headersMs: event.headersMs });
+              return;
+            }
+            if (event.type !== 'text_delta' || !event.text) return;
+            pendingStreamText += event.text;
+            if (pendingStreamText.length >= 80 || Date.now() - lastStreamFlushAt >= 120) flushStreamText();
+          } : undefined,
+        });
+        flushStreamText();
         requestCompleted = true;
       } catch (error) {
         const details = inferenceErrorDetails(error);
@@ -307,6 +333,7 @@ export async function runAgent({
     onEvent('model_response', {
       model,
       step: budget.steps,
+      streamTimings: response?.streamTimings || null,
       stopReason: response?.stop_reason || null,
       inputTokens,
       outputTokens,
@@ -372,7 +399,7 @@ export async function runAgent({
     const resultMessage = { role: 'user', content: [] };
     history.push(resultMessage);
     for (const call of toolUses) {
-      resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
+      resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
       await onCheckpoint({ history, budget, status: 'running' });
     }
   }

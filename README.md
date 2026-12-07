@@ -101,7 +101,7 @@ Preferências da aplicação ficam em `%LOCALAPPDATA%\AtlasAgentHarness\settings
 - **Código:** listar, ler, criar e editar arquivos no workspace; executar comandos sujeitos a aprovação e limite do workspace.
 - **Pesquisa:** `web_search` usa o adaptador HTML do DuckDuckGo; `web_open_page` lê texto de páginas públicas sem executar JavaScript.
 - **Browser:** Playwright automatiza uma janela e perfil próprios. Cliques, preenchimentos e teclas podem exigir aprovação.
-- **Sessões:** histórico e resultados são persistidos; a UI transmite progresso por eventos SSE.
+- **Sessões:** histórico e resultados são persistidos; a UI transmite progresso e texto gerado por eventos SSE. Chamadas de ferramenta só são executadas após o fluxo terminar e os argumentos completos serem validados.
 - **Limites:** padrão de 25 chamadas e orçamento de tokens por tarefa; falhas, truncamentos e pausas ficam registrados.
 
 O shell aprovado não é um sandbox do sistema operacional. O conteúdo de páginas e resultados web é tratado como dado não confiável. Modelos locais variam no suporte a tool calling; o harness não pode obrigar um modelo a pedir ferramentas.

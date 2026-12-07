@@ -107,14 +107,14 @@ function safeSession(session) {
 }
 
 function makeTask(sessionId) {
-  const task = { id: randomUUID(), sessionId, events: [], clients: new Set(), pendingApprovals: new Map(), done: false, cancelReason: null, browser: null, aborter: new AbortController() };
+  const task = { id: randomUUID(), sessionId, events: [], eventSequence: 0, clients: new Set(), pendingApprovals: new Map(), done: false, cancelReason: null, browser: null, aborter: new AbortController() };
   tasks.set(task.id, task);
   setTimeout(() => { if (task.done) tasks.delete(task.id); }, 10 * 60_000).unref?.();
   return task;
 }
 
 function emit(task, name, data = {}) {
-  const event = { name, data, id: task.events.length + 1 };
+  const event = { name, data, id: ++task.eventSequence };
   task.events.push(event);
   if (task.events.length > 500) task.events.shift();
   const frame = `id: ${event.id}\nevent: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -176,7 +176,7 @@ async function runBackgroundTask(task, options) {
       client, model: modelName, registry, history: session.messages, goal: text, system, io,
       budget: taskBudget, numCtx: appConfig.settings.numCtx, compactAtTokens: appConfig.settings.compactAtTokens,
       maxTokens: appConfig.settings.maxTokens, temperature: appConfig.settings.temperature,
-      limits: taskLimits, enablePhases: mode === 'agent', approvalMode,
+      limits: taskLimits, enablePhases: mode === 'agent', approvalMode, streamResponses: true,
       onEvent: (name, data) => emit(task, 'progress', { kind: name, ...data }),
       onCheckpoint: async ({ history, budget, status, pauseReason, lastFailure }) => {
         session.messages = history;
@@ -348,7 +348,10 @@ async function handleApi(req, res, url) {
     const task = tasks.get(streamMatch[1]);
     if (!task) return json(res, 404, { error: 'Task not found.' });
     res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-    for (const event of task.events) res.write(`id: ${event.id}\nevent: ${event.name}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    const lastEventId = Number(req.headers['last-event-id']) || 0;
+    for (const event of task.events) {
+      if (event.id > lastEventId) res.write(`id: ${event.id}\nevent: ${event.name}\ndata: ${JSON.stringify(event.data)}\n\n`);
+    }
     if (task.done) return res.end();
     task.clients.add(res);
     const keepAlive = setInterval(() => res.write(': keep-alive\n\n'), 15_000);
