@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f3">
+  <title>Atlas Agent Harness — loop do agente</title>
+  <style>
+    :root{color-scheme:light;--ink:#1c2d43;--muted:#65758a;--teal:#119c91;--paper:#f7f7f3}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#fff 0,#f7f7f3 72%);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{width:min(1240px,calc(100% - 32px));margin:32px auto 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:14px}.brand{display:flex;align-items:center;gap:14px}.brand img{width:190px;height:auto}.kicker{color:var(--teal);font-size:11px;font-weight:750;letter-spacing:.15em;text-transform:uppercase}.top h1{margin:4px 0;font-size:clamp(22px,3vw,32px);letter-spacing:-.04em}.top p{margin:0;color:var(--muted);font-size:13px}.replay{border:1px solid #d8e1e4;border-radius:9px;background:#fff;padding:9px 13px;color:#35485f;font:600 12px inherit;cursor:pointer}.replay:hover{border-color:#65bdb5;color:#087e75}.frame{overflow:hidden;border:1px solid #e0e4e3;border-radius:17px;background:#fff;box-shadow:0 16px 45px #1b344411}.frame object{display:block;width:100%;height:auto;aspect-ratio:1180/820}.caption{display:flex;justify-content:space-between;gap:18px;padding:14px 18px;color:var(--muted);font-size:12px}.caption b{color:#33475e}.reduced{display:none;color:#66758a;font-size:12px}
+    @media(prefers-reduced-motion:reduce){.reduced{display:block}.frame object{filter:none}}
+    @media(max-width:700px){main{width:calc(100% - 16px);margin:16px auto}.top{align-items:flex-start;flex-direction:column}.brand{align-items:flex-start;flex-direction:column}.brand img{width:170px}.frame{overflow:auto}.frame object{width:900px;max-width:none}.caption{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div><div class="brand"><img src="../public/assets/atlas-logo.png" alt="Atlas IA"><div><div class="kicker">Um ciclo, ferramentas explícitas</div><h1>Do pedido à ação — e de volta</h1><p>Observe o fluxo local do Atlas Agent Harness.</p></div></div></div>
+      <button class="replay" id="replay">Reiniciar animação</button>
+    </header>
+    <section class="frame" aria-label="Diagrama animado da arquitetura do agente">
+      <object id="diagram" data="assets/agent-loop.svg" type="image/svg+xml" aria-label="Fluxo do agente Atlas"></object>
+      <div class="caption"><span><b>O modelo propõe.</b> O harness valida, executa e registra.</span><span>Ollama local · tools com schema · checkpoint · loop</span></div>
+    </section>
+    <p class="reduced">Sua configuração de acessibilidade reduz animações; o diagrama continua completo e legível.</p>
+  </main>
+  <script>
+    document.querySelector('#replay').addEventListener('click',()=>{
+      const diagram=document.querySelector('#diagram');
+      const current=diagram.data;
+      diagram.data='';
+      requestAnimationFrame(()=>{diagram.data=current;});
+    });
+  </script>
+</body>
+</html>

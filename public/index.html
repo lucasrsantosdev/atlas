@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>Atlas Agent Harness</title>
+  <link rel="icon" href="/assets/atlas-logo.png">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/offline.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><img src="/assets/atlas-logo.png" alt="Atlas IA"><button class="icon-button mobile-only" id="close-sidebar" aria-label="Fechar menu">×</button></div>
+      <button class="new-chat" id="new-chat"><span class="plus">＋</span><span>Nova conversa</span><kbd>⌘ K</kbd></button>
+      <div class="project-area">
+        <div class="section-heading"><span>PROJETO</span><button class="icon-button" id="add-project" aria-label="Adicionar projeto">＋</button></div>
+        <button class="project-select" id="project-select"><span class="folder-icon">▰</span><span id="project-name">Sem projeto</span><span class="chevron">⌄</span></button>
+        <div class="project-menu hidden" id="project-menu"></div>
+        <div class="project-path" id="project-path">Conversas pessoais salvas separadamente</div>
+      </div>
+      <div class="section-heading sessions-heading"><span>CONVERSAS</span><button class="icon-button" id="refresh-sessions" aria-label="Atualizar conversas">↻</button></div>
+      <nav class="session-list" id="session-list"></nav>
+      <div class="sidebar-bottom">
+        <button class="settings-link" id="open-settings"><span>⚙</span><span>Configurações</span></button>
+        <div class="local-status"><i></i><span>Ollama local</span><span class="status-text" id="ollama-status">conectando</span></div>
+        <div class="sidebar-version">ATLAS AGENT HARNESS <span>LOCAL</span></div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button mobile-only" id="open-sidebar" aria-label="Abrir menu">☰</button>
+        <div class="topbar-context"><span class="context-project" id="header-project">Sem projeto</span><span class="context-separator">/</span><span id="session-title">Nova conversa</span></div>
+        <div class="topbar-actions">
+          <span class="connection-pill" id="connection-pill"><i></i> local</span>
+          <select id="model-select" class="model-select" aria-label="Modelo Ollama"></select>
+          <button class="icon-button" id="open-settings-top" title="Configurações">⚙</button>
+        </div>
+      </header>
+
+      <section class="conversation" id="conversation" aria-live="polite">
+        <div class="welcome" id="welcome">
+          <img src="/assets/atlas-logo.png" class="welcome-logo" alt="Atlas IA">
+          <div class="welcome-eyebrow"><span class="sparkle">✳</span> Seu agente local</div>
+          <h1>Inteligência ao seu lado.</h1>
+          <p>Converse, pesquise ou trabalhe em um projeto. Seus modelos e arquivos ficam no seu computador.</p>
+          <div class="suggestions">
+            <button data-prompt="Explique como funcionam os harnesses de IA e pesquise fontes recentes."><span>⌕</span> Pesquisar na web</button>
+            <button data-prompt="Ajude-me a transformar uma ideia em um plano simples."><span>✧</span> Organizar uma ideia</button>
+            <button data-mode="agent" data-prompt="Inspecione o projeto e me diga por onde começar."><span>⌘</span> Trabalhar no projeto</button>
+          </div>
+        </div>
+        <div class="message-list hidden" id="message-list"></div>
+        <div class="activity-panel hidden" id="activity-panel">
+          <div class="activity-heading"><span class="pulse-dot"></span><span id="activity-title">Atlas está trabalhando</span><button id="cancel-task" class="stop-button">Parar</button></div>
+          <div class="activity-list" id="activity-list"></div>
+        </div>
+      </section>
+
+      <footer class="composer-wrap">
+        <div class="composer" id="composer">
+          <textarea id="message-input" rows="2" placeholder="Pergunte qualquer coisa ao Atlas..." aria-label="Mensagem"></textarea>
+          <div class="composer-bottom">
+            <div class="composer-controls">
+              <div class="mode-switch" role="tablist" aria-label="Modo de conversa">
+                <button id="mode-chat" class="mode-option active" role="tab" aria-selected="true">Chat</button>
+                <button id="mode-agent" class="mode-option" role="tab" aria-selected="false">Agente</button>
+              </div>
+              <span class="control-divider"></span>
+              <label class="control-select" id="domain-control"><span>Domínio</span><select id="domain-select" aria-label="Domínio do agente"><option value="all">Código + Web</option><option value="coding">Só código</option><option value="web">Só Web e navegador</option></select></label>
+              <label class="control-select" id="approval-control"><span>Aprovação</span><select id="approval-select" aria-label="Modo de aprovação"><option value="selective">Só o necessário</option><option value="each">Perguntar em cada ação</option><option value="auto">Aprovar tudo</option></select></label>
+              <label class="cycles-control" id="cycles-control"><span>Ciclos</span><input id="cycles-input" type="number" min="1" max="200" value="25" aria-label="Limite de ciclos"></label>
+            </div>
+            <div class="composer-actions"><span class="composer-hint" id="composer-hint">Enter para enviar · Shift+Enter para nova linha</span><button class="send-button" id="send-button" aria-label="Enviar mensagem"><span>Enviar</span><b>↑</b></button></div>
+          </div>
+        </div>
+        <div class="footer-note">O Atlas usa modelos locais pelo Ollama. Revise ações e resultados antes de confiar neles.</div>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="project-modal-backdrop">
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+      <div class="modal-header"><div><span class="modal-kicker">WORKSPACE</span><h2 id="project-modal-title">Adicionar projeto</h2></div><button class="icon-button modal-close" data-close="project-modal-backdrop">×</button></div>
+      <p class="modal-copy">Cada projeto usa uma pasta como workspace. O Atlas lerá e editará arquivos somente dentro da pasta escolhida, respeitando as aprovações.</p>
+      <label class="field-label">Nome do projeto<input id="project-name-input" placeholder="Meu projeto"></label>
+      <label class="field-label">Caminho absoluto da pasta<input id="project-path-input" placeholder="C:\Users\Você\Projetos\MeuProjeto"></label>
+      <div class="modal-error" id="project-error"></div>
+      <div class="modal-actions"><button class="secondary-button" data-close="project-modal-backdrop">Cancelar</button><button class="primary-button" id="save-project">Usar esta pasta</button></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop hidden" id="settings-modal-backdrop">
+    <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+      <div class="modal-header"><div><span class="modal-kicker">ATLAS LOCAL</span><h2 id="settings-modal-title">Configurações</h2></div><button class="icon-button modal-close" data-close="settings-modal-backdrop">×</button></div>
+      <div class="settings-grid">
+        <label class="field-label full-width">Endereço do Ollama<input id="setting-ollama-url" placeholder="http://localhost:11434"></label>
+        <label class="field-label">Janela do modelo<input id="setting-num-ctx" type="number" min="512" step="1024"></label>
+        <label class="field-label">Compactar a partir de tokens<input id="setting-compact" type="number" min="512" step="1024"></label>
+        <label class="field-label">Ciclos padrão do agente<input id="setting-cycles" type="number" min="1" max="200"></label>
+        <label class="field-label">Máximo de saída<input id="setting-output" type="number" min="128" max="32000" step="128"></label>
+        <label class="field-label full-width">Temperatura<input id="setting-temperature" type="number" min="0" max="2" step="0.1"></label>
+        <label class="toggle-field full-width"><input id="setting-internet" type="checkbox"><span><strong>Permitir acesso à internet</strong><small>Desative para remover pesquisa web e bloquear navegação externa. O Ollama deve estar neste computador; tarefas em andamento serão paradas.</small></span></label>
+      </div>
+      <p class="settings-note">O limite de ciclos por tarefa pode ser ajustado diretamente na barra de conversa. O padrão é 25.</p>
+      <div class="modal-error" id="settings-error"></div>
+      <div class="modal-actions"><button class="secondary-button" data-close="settings-modal-backdrop">Cancelar</button><button class="primary-button" id="save-settings">Salvar ajustes</button></div>
+    </section>
+  </div>
+
+  <div class="approval-backdrop hidden" id="approval-backdrop">
+    <section class="approval-card" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+      <div class="approval-icon">!</div><div class="modal-kicker">AÇÃO DO AGENTE</div><h2 id="approval-title">Aprovar esta ação?</h2>
+      <p id="approval-description"></p><pre id="approval-details"></pre>
+      <div class="modal-actions"><button class="secondary-button" id="deny-action">Negar</button><button class="primary-button" id="approve-action">Aprovar ação</button></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
