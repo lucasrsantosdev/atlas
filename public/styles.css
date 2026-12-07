@@ -13,6 +13,19 @@
 .field-label input{height:43px;font-size:14px}
 .settings-note{font-size:12px}
 .modal-error{font-size:12px}
+
+/* Dialogs stay centered and scrollable even in short windows and high zoom. */
+.modal-backdrop,.approval-backdrop{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;overflow:auto;padding:12px;overscroll-behavior:contain}
+.modal,.approval-card{width:min(620px,100%);min-width:0;max-width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);min-height:0;margin:auto;overflow:auto;overscroll-behavior:contain}
+.modal-header{gap:12px;min-width:0}
+.modal-header>div{min-width:0;flex:1}
+.modal-close{flex:0 0 32px}
+.settings-grid{min-width:0}
+.field-label{min-width:0;overflow-wrap:anywhere}
+.field-label input{min-width:0;max-width:100%}
+.modal-actions{flex-wrap:wrap}
+@media(max-height:600px){.modal-backdrop,.approval-backdrop{place-items:start center;padding:8px}.modal,.approval-card{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}}
+@media(max-width:420px){.modal-backdrop,.approval-backdrop{padding:8px}.modal,.approval-card{width:100%;padding:16px}.modal-actions>*{flex:1 1 auto}.settings-grid{grid-template-columns:minmax(0,1fr)}}
 .secondary-button,.primary-button{height:41px;font-size:12px}
 
 /* Improve sidebar contrast and put the transparent dark wordmark on a light tile. */
