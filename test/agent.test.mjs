@@ -109,12 +109,8 @@ test('feeds a failed independent verifier back into the loop before completion',
 
 test('phase tool starts a fresh conversation and returns a short note', async () => {
   const registry = emptyRegistry();
-  for (const name of ['inspect', 'unused']) registry.register({
-    name, description: `${name} a workspace file`, input_schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
-    execute: async () => ({ content: `${name} result` }),
-  });
   const client = new FakeClient([
-    reply('tool_use', [call('phase-id', 'run_phase', { brief: 'Inspect main.py and report its entry point.', tools: ['inspect'] })]),
+    reply('tool_use', [call('phase-id', 'run_phase', { brief: 'Inspect main.py and report its entry point.' })]),
     reply('end_turn', [{ type: 'text', text: 'Phase note: entry point is main().' }]),
     reply('end_turn', [{ type: 'text', text: 'The entry point is main().' }]),
   ]);

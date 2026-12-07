@@ -77,13 +77,11 @@ Por padrão, a referência usa Claude Haiku 5.5 sem cache: US$ 0,10 por milhão 
 
 ## 6. Fases / subagentes
 
-run_phase é um worker completo com histórico novo. O coordenador envia um brief delimitado e uma lista explícita de 1 a 8 ferramentas registradas que a fase precisa; o worker recebe somente os schemas selecionados, mantendo os mesmos executores, workspace e política de aprovação. Não recebe o histórico do coordenador, não escolhe a próxima ferramenta do coordenador e não abre fases aninhadas. Retorna uma nota factual com no máximo cinco linhas.
+run_phase é um worker completo com um histórico novo e apenas um brief delimitado; não recebe o histórico do coordenador. O worker tem o mesmo registry/política do domínio e retorna uma nota factual com no máximo cinco linhas. Não escolhe a próxima ferramenta do coordenador e fases não são usadas para tarefas curtas.
 
-Cada tentativa tem limite próprio padrão de seis chamadas e 60.000 tokens estimados. Se retornar pausada/falhar, o harness abre outra conversa vazia e concede uma nova tentativa, levando apenas o status/nota curta da tentativa anterior. Um bloqueio de pré-checagem de contexto não é repetido sem alteração, pois a repetição teria o mesmo orçamento e as mesmas ferramentas. Os contadores são compartilhados com a tarefa principal, então duas tentativas continuam limitadas pelo máximo global de chamadas e 300.000 tokens. Eventos registram início/fim, ferramentas selecionadas, tentativa e consumo.
+Cada tentativa tem limite próprio padrão de seis chamadas e 60.000 tokens estimados. Se retornar pausada/falhar, o harness abre outra conversa vazia e concede exatamente uma nova tentativa, levando apenas o status/nota curta da tentativa anterior. Os contadores são compartilhados com a tarefa principal, então duas tentativas continuam limitadas pelo máximo global de 25 chamadas e 300.000 tokens. Eventos registram início/fim, tentativa e consumo.
 
 O worker não persiste seu histórico separado. Os checkpoints mantêm o histórico do coordenador e o orçamento compartilhado; se o processo parar no meio da fase, a chamada pendente será reiniciada a partir do brief, podendo repetir efeitos já executados. Por isso o coordenador deve delegar partes independentes e o brief da repetição manda inspecionar o workspace antes de refazer alterações.
-
-Antes de cada inferência, o harness cria uma cópia do histórico sem blocos `thinking`; o registro canônico da sessão permanece intacto. Chamadas e resultados de ferramentas são preservados. Quando pares antigos são compactados, o resumo determinístico conserva a ferramenta, o alvo e o resultado/erro como evidência factual, sem reutilizar raciocínio livre do modelo.
 
 ## 7. Sessão, limites e aprovações
 

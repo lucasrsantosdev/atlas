@@ -66,7 +66,7 @@ O desenho mostra o caminho normal de uma chamada de ferramenta:
 
 O histórico canônico permanece salvo na sessão. Quando o prompt cresce, o compactador local monta uma cópia menor para a próxima inferência, mantendo instruções essenciais e pares recentes de chamada/resultado. O gatilho padrão é 90 mil tokens estimados, limitado também a 72% de `num_ctx`.
 
-Para tarefas maiores, `run_phase` inicia um worker com contexto novo, um brief curto e uma lista explícita das ferramentas necessárias. O worker recebe somente esses schemas, usa os mesmos executores, workspace, aprovações e orçamento global, pode ter uma repetição e devolve uma nota factual curta ao coordenador. O harness remove blocos `thinking` da cópia enviada em cada inferência; chamadas/resultados e resumos factuais das ferramentas permanecem. Fases são uma opção do loop; não viram um DAG nem escolhem todas as ações antecipadamente.
+Para tarefas maiores, `run_phase` inicia um worker com contexto novo e um brief curto. Ele usa as mesmas ferramentas e o mesmo orçamento global, pode ter uma repetição e devolve uma nota curta ao coordenador. Fases são uma opção do loop; não viram um DAG nem escolhem todas as ações antecipadamente.
 
 ## Chat, Agente e domínios
 
