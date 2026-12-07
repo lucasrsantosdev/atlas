@@ -40,6 +40,12 @@ npm start -- --workspace=. --model=gemma4:e4b
 
 Sem `--domain`, o Agente habilita **Código + Web**. Para restringir o CLI: `--domain=coding`, `--domain=web` ou `--domain=all`.
 
+### Modelo recomendado
+
+Para começar, recomendamos **`gemma4:e4b`** no Ollama. Foi o modelo usado nos testes práticos deste harness e, em um teste, executou chamadas de ferramentas para criar um gerenciador de tarefas funcional. O suporte a tool calling varia entre modelos; confirme que o modelo esteja instalado e selecione-o na interface ou no CLI.
+
+Baixe-o com `ollama pull gemma4:e4b`. O comando do CLI acima já mostra como escolher esse modelo.
+
 ## Como o loop funciona
 
 <p align="center">
