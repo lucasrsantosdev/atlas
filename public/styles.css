@@ -2,3 +2,39 @@
 
 @media(max-width:950px){.sidebar{width:245px;flex-basis:245px}.topbar{padding:0 17px}.composer-wrap{padding:0 16px 10px}.composer-controls{gap:6px}.control-select span{display:none}.control-select select{max-width:122px}.composer-hint{display:none}}
 @media(max-width:720px){body{overflow:hidden}.sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,88vw);transform:translateX(-102%);transition:transform .24s;box-shadow:none}.sidebar.open{transform:translateX(0);box-shadow:24px 0 50px #0b1c3270}.mobile-only{display:inline-grid}.topbar{height:56px;flex-basis:56px;padding:0 10px;gap:4px}.topbar-context{flex:1;font-size:10px}.topbar-context #session-title{max-width:100px}.connection-pill{display:none}.topbar-actions{gap:4px}.model-select{max-width:145px;height:31px;font-size:10px}.conversation{padding:18px 14px 15px}.welcome{margin:5vh auto 20px}.welcome-logo{max-height:105px;margin-bottom:21px}.welcome h1{font-size:34px}.welcome p{font-size:12px}.suggestions{margin-top:22px}.message-list{gap:17px}.message.user .message-body{max-width:88%}.composer-wrap{padding:0 9px 8px}.composer{border-radius:13px}.composer textarea{min-height:59px;padding:13px 13px 5px;font-size:12px}.composer-bottom{align-items:flex-end;padding:5px 7px 7px;gap:5px}.composer-controls{gap:4px}.control-divider{display:none}.control-select select{max-width:104px;height:26px;font-size:8px}.mode-option{padding:0 8px;height:26px}.cycles-control{gap:3px}.cycles-control input{width:42px;height:26px}.composer-actions{gap:3px}.send-button{height:31px;padding-left:10px}.footer-note{font-size:8px}.settings-grid{grid-template-columns:1fr}.full-width{grid-column:auto}.modal{padding:19px}.activity-panel{padding:10px}.project-path{font-size:9px}}
+
+/* Keep dialogs usable when viewport height is short or browser zoom is high. */
+.modal-backdrop,.approval-backdrop{display:flex;align-items:center;justify-content:center;overflow-y:auto;overscroll-behavior:contain}
+.modal,.approval-card{flex:0 1 auto;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain}
+.modal-kicker{font-size:10px}
+.modal h2,.approval-card h2{font-size:24px}
+.modal-copy,.approval-card>p{font-size:13px;line-height:1.65}
+.field-label{font-size:12px}
+.field-label input{height:43px;font-size:14px}
+.settings-note{font-size:12px}
+.modal-error{font-size:12px}
+.secondary-button,.primary-button{height:41px;font-size:12px}
+
+/* Improve sidebar contrast and put the transparent dark wordmark on a light tile. */
+:root{--navy:#172d47;--navy-2:#1a3b5b}
+.sidebar{background:linear-gradient(180deg,#1b3552 0%,#172d47 100%)}
+.brand{height:70px;padding:5px 8px 13px}
+.brand img{width:205px;height:55px;padding:4px 7px;background:#f8fbff;border-radius:9px;filter:none}
+.section-heading{color:#b1c4d8}
+.project-path{color:#b1c2d5}
+.session-button{color:#d0dbea}
+.session-date{color:#a5b6ca}
+.empty-sessions,.sidebar-version{color:#a2b4c9}
+.settings-link{color:#e0e8f2}
+.settings-link span:first-child{color:#a9c2d8}
+.local-status{color:#d2deeb}
+.local-status .status-text{color:#b7c7d8}
+.sidebar-bottom{border-top-color:#3b5674}
+.new-chat{background:#254464;border-color:#496484}
+.new-chat:hover,.project-select:hover,.session-button:hover,.settings-link:hover{background:#2b4d70}
+.session-button.active{background:#31577d}
+.activity-heading{font-size:14px;color:#334b61}
+.activity-row{font-size:13px;line-height:1.55;color:#53657b}
+.activity-row .activity-icon{width:19px;flex-basis:19px;font-size:15px}
+.activity-list{gap:9px;max-height:250px}
+@media(max-width:720px){.brand img{width:205px;max-width:calc(100% - 42px)}}

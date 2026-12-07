@@ -328,7 +328,10 @@ function handleProgress(data) {
   if (data.kind === 'inference_started') detail = `etapa ${data.step}; contexto estimado ${data.estimatedInputTokens} tokens`;
   else if (data.kind === 'tool_completed' || data.kind === 'tool_started' || data.kind === 'tool_failed') detail = data.tool;
   else if (data.kind === 'phase_started') detail = `tentativa ${data.attempt}/${data.maxAttempts}`;
-  else if (data.kind === 'inference_failed') detail = data.error;
+  else if (data.kind === 'inference_failed') {
+    const elapsed = Number(data.durationMs) > 0 ? ` · ${(Number(data.durationMs) / 1000).toFixed(1)} s` : '';
+    detail = `${data.error || 'erro desconhecido'}${elapsed}`;
+  }
   else if (data.kind === 'inference_retry_scheduled') detail = `${data.delayMs} ms`;
   else if (data.kind === 'budget_stopped') detail = data.reason;
   const error = /failed|exceeded|stopped/i.test(data.kind || '');

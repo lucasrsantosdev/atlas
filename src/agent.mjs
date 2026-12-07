@@ -261,14 +261,16 @@ export async function runAgent({
       budget.steps += 1;
       onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens, numCtx, toolCount: toolSchemas.length, retry: retriesUsed });
       await onCheckpoint({ history, budget, status: 'running' });
+      const inferenceStartedAt = Date.now();
       try {
         response = await client.createMessage({ model, maxTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal });
         requestCompleted = true;
       } catch (error) {
         const details = inferenceErrorDetails(error);
+        const durationMs = Date.now() - inferenceStartedAt;
         const retryable = isRetryableInferenceError(error, signal);
         const canRetry = retryable && retriesUsed < maxInferenceRetries && budget.steps < maxSteps;
-        onEvent('inference_failed', { model, step: budget.steps, error: details.message, code: details.code, status: details.status, retryable, willRetry: canRetry });
+        onEvent('inference_failed', { model, step: budget.steps, durationMs, error: details.message, code: details.code, status: details.status, retryable, willRetry: canRetry });
         if (!canRetry) {
           const reason = `Paused: Ollama request failed after ${retriesUsed + 1} attempt(s): ${details.message}`;
           await onCheckpoint({ history, budget, status: 'paused', pauseReason: reason, lastFailure: details });
