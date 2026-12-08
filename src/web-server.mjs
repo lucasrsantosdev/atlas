@@ -86,7 +86,7 @@ function workspaceFor(projectId) {
 function storeFor(projectId) { return new SessionStore(workspaceFor(projectId)); }
 
 function safeSession(session) {
-  const messages = (session.messages || []).map(message => {
+  const messages = (session.messages || []).filter(message => !(message.atlasContinuation && message.role === 'user')).map(message => {
     if (message.role === 'assistant') {
       const visible = (Array.isArray(message.content) ? message.content : []).filter(block => block?.type !== 'thinking');
       return { role: 'assistant', content: visible };

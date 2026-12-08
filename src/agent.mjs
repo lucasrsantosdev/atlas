@@ -89,6 +89,44 @@ function lastToolBatchFailed(history) {
   return !!results?.content.some(block => block?.type === 'tool_result' && block.is_error);
 }
 
+function contextOverflow(error) {
+  const message = inferenceErrorDetails(error).message;
+  return /context(?:\s+length|\s+window)?|num_ctx|prompt\s+(?:is\s+)?too\s+long|input\s+length|maximum\s+context|too many tokens/i.test(message);
+}
+
+function promptHistoryView(history) {
+  const latestContinuation = history.findLastIndex(message => message.atlasContinuation && message.role === 'assistant');
+  const latestContinuationNote = history.findLastIndex(message => message.atlasContinuation && message.role === 'user');
+  const projected = history.filter((message, index) => {
+    if (message.atlasContinuation && message.role === 'user' && index !== latestContinuationNote) return false;
+    if (message.atlasContinuation && message.role === 'assistant' && index !== latestContinuation) return false;
+    return true;
+  }).map(message => {
+    const { atlasContinuation, ...plain } = message;
+    if (atlasContinuation && plain.role === 'assistant') {
+      const text = history.filter(item => item.atlasContinuation && item.role === 'assistant')
+        .map(item => visibleText({ content: item.content })).filter(Boolean).join('\n');
+      const tail = text.slice(-4_000);
+      plain.content = [{ type: 'text', text: text.length > tail.length ? `[Parte inicial omitida; continue a partir deste trecho final.]\n${tail}` : tail }];
+    }
+    return plain;
+  });
+  return projected;
+}
+
+function saveTruncatedResponse(history, text, response) {
+  const previousNote = history.at(-1)?.atlasContinuation && history.at(-1)?.role === 'user' ? history.pop() : null;
+  const toolNames = [...toolBlocks(response).map(call => call.name), ...(response?.truncatedToolCalls || []).map(call => call.name)];
+  if (text) history.push({ role: 'assistant', content: [{ type: 'text', text }], atlasContinuation: true });
+  const discarded = toolNames.length ? ` Chamadas pedidas (${[...new Set(toolNames)].join(', ')}) foram descartadas sem execução.` : '';
+  history.push({
+    role: 'user',
+    content: `CONTINUAÇÃO INTERNA DO ATLAS: a inferência anterior atingiu max_tokens e a resposta ficou incompleta.${discarded} Nenhuma chamada de ferramenta desta resposta foi executada. Continue exatamente do ponto em que parou; não repita a parte já escrita, não presuma efeitos e não declare a tarefa concluída sem verificar o resultado. Se precisar de uma ferramenta, envie uma chamada completa.`,
+    atlasContinuation: true,
+  });
+  if (previousNote && !text) history[history.length - 1].content += ' A resposta anterior também foi truncada sem texto visível.';
+}
+
 async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
   const startedAt = Date.now();
   onEvent('tool_started', { tool: call.name, toolUseId: call.id });
@@ -205,6 +243,9 @@ export async function runAgent({
   const maxTotalTokens = limits.maxTotalTokens ?? 300_000;
   const phaseMaxDepth = limits.phaseMaxDepth ?? 2;
   ensureUsageMetrics(budget);
+  const modelContextLimit = typeof client.getModelContextLimit === 'function'
+    ? await client.getModelContextLimit(model, signal) : null;
+  let runningContextLimit = null;
   if (typeof goal === 'string' && goal.trim()) history.push({ role: 'user', content: goal });
 
   while (true) {
@@ -235,32 +276,42 @@ export async function runAgent({
     const includePhases = enablePhases && phaseDepth < phaseMaxDepth;
     const toolSchemas = registry.schemas({ includePhases });
     if (includePhases) toolSchemas.push(PHASE_TOOL);
-    const effectiveContextLimit = Math.max(128, Math.min(compactAtTokens, Math.floor(numCtx * 0.72)));
+    if (typeof client.getRunningContext === 'function') {
+      const observedContext = await client.getRunningContext(model, signal);
+      if (Number.isSafeInteger(observedContext) && observedContext > 0) runningContextLimit = observedContext;
+    }
+    const activeContextLimit = Math.max(128, Math.min(Number(numCtx) || 4096,
+      modelContextLimit || Number.MAX_SAFE_INTEGER, runningContextLimit || Number.MAX_SAFE_INTEGER));
+    const outputSafetyTokens = Math.max(64, Math.floor(activeContextLimit * 0.05));
+    const outputReserve = Math.max(1, Math.min(Number(maxTokens) || 1024, Math.floor(activeContextLimit * 0.4)));
+    const effectiveContextLimit = Math.max(1, Math.min(compactAtTokens, activeContextLimit - outputSafetyTokens - outputReserve));
     const requestPrefix = [{ role: 'system', content: system }];
     const toolsMessage = { role: 'tools', content: toolSchemas };
     const noCompactionInputEstimate = estimateInputTokens([...requestPrefix, ...history, toolsMessage]);
     const fixedPromptChars = JSON.stringify([...requestPrefix, toolsMessage]).length;
     const contextCharLimit = Math.max(2_000, effectiveContextLimit * 4 - fixedPromptChars);
-    const compacted = compactMessages(history, { maxChars: contextCharLimit });
+    const compacted = compactMessages(promptHistoryView(history), { maxChars: contextCharLimit });
     const promptHistory = compacted.messages;
     if (compacted.compacted) {
       onEvent('context_compacted', { characters: JSON.stringify(promptHistory).length, limit: contextCharLimit });
     }
     const estimatedInputTokens = estimateInputTokens([...requestPrefix, ...promptHistory, toolsMessage]);
+    const maxInferenceTokens = Math.max(1, Math.min(outputReserve, activeContextLimit - estimatedInputTokens - outputSafetyTokens));
     if (estimatedInputTokens > effectiveContextLimit) {
-      const reason = `Essential recent context still exceeds the estimated context budget (${estimatedInputTokens} > ${effectiveContextLimit} tokens).`;
-      onEvent('context_limit_exceeded', { estimatedTokens: estimatedInputTokens, limitTokens: effectiveContextLimit });
+      const reason = `Essential recent context still exceeds the estimated input budget (${estimatedInputTokens} > ${effectiveContextLimit} tokens), after reserving up to ${outputReserve} output tokens in a ${activeContextLimit}-token Ollama context.`;
+      onEvent('context_limit_exceeded', { estimatedTokens: estimatedInputTokens, limitTokens: effectiveContextLimit, activeContextTokens: activeContextLimit, outputReserveTokens: outputReserve });
       await onCheckpoint({ history, budget, status: 'paused', pauseReason: reason });
       return { status: 'paused', text: reason, history, budget };
     }
 
     let response;
     let requestCompleted = false;
+    let contextChanged = false;
     const maxInferenceRetries = Math.min(1, Math.max(0, Number(limits.maxInferenceRetries ?? 1)));
     let retriesUsed = 0;
     while (!requestCompleted) {
       budget.steps += 1;
-      onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens, numCtx, toolCount: toolSchemas.length, retry: retriesUsed });
+      onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens: maxInferenceTokens, configuredMaxTokens: maxTokens, numCtx: activeContextLimit, configuredNumCtx: numCtx, outputReserveTokens: outputReserve, toolCount: toolSchemas.length, retry: retriesUsed });
       await onCheckpoint({ history, budget, status: 'running' });
       const inferenceStartedAt = Date.now();
       let pendingStreamText = '';
@@ -273,7 +324,7 @@ export async function runAgent({
       };
       try {
         response = await client.createMessage({
-          model, maxTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
+          model, maxTokens: maxInferenceTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
           stream: streamResponses,
           onStream: streamResponses ? event => {
             if (event.type === 'stream_open') {
@@ -294,6 +345,17 @@ export async function runAgent({
       } catch (error) {
         const details = inferenceErrorDetails(error);
         const durationMs = Date.now() - inferenceStartedAt;
+        if (contextOverflow(error) && typeof client.getRunningContext === 'function') {
+          const observedContext = await client.getRunningContext(model, signal);
+          if (Number.isSafeInteger(observedContext) && observedContext > 0 && observedContext < activeContextLimit) {
+            runningContextLimit = observedContext;
+            contextChanged = true;
+            requestCompleted = true;
+            onEvent('context_window_adjusted', { model, previousContextTokens: activeContextLimit, activeContextTokens: observedContext, reason: details.message });
+            await onCheckpoint({ history, budget, status: 'running', lastFailure: details });
+            break;
+          }
+        }
         const retryable = isRetryableInferenceError(error, signal);
         const canRetry = retryable && retriesUsed < maxInferenceRetries && budget.steps < maxSteps;
         onEvent('inference_failed', { model, step: budget.steps, durationMs, error: details.message, code: details.code, status: details.status, retryable, willRetry: canRetry });
@@ -309,6 +371,7 @@ export async function runAgent({
         retriesUsed += 1;
       }
     }
+    if (contextChanged) continue;
     const content = blocksOf(response);
     const text = visibleText(response);
     const toolUses = toolBlocks(response);
@@ -339,6 +402,8 @@ export async function runAgent({
       outputTokens,
       accountedTokens,
       estimatedInputTokens,
+      activeContextTokens: activeContextLimit,
+      outputReserveTokens: outputReserve,
       noCompactionInputEstimate,
       referenceCostUsd: metrics.referenceCostUsd,
       noCompactionReferenceCostUsd: metrics.noCompactionReferenceCostUsd,
@@ -348,9 +413,14 @@ export async function runAgent({
     await onCheckpoint({ history, budget, status: 'running' });
 
     if (response?.stop_reason === 'max_tokens') {
-      const reason = 'Paused: Ollama reached max_tokens before returning a complete response. No partial tool call was executed.';
-      onEvent('response_truncated', { step: budget.steps, outputTokens, maxTokens, visibleText: text.slice(0, 2000), toolCallsDiscarded: toolUses.length });
-      await onCheckpoint({ history, budget, status: 'paused', pauseReason: reason });
+      saveTruncatedResponse(history, text, response);
+      const canContinue = budget.steps < maxSteps && budget.tokens < maxTotalTokens;
+      const reason = canContinue
+        ? 'A resposta atingiu o limite de saída; o Atlas preservou o trecho visível e vai continuar em outra inferência.'
+        : `A resposta atingiu o limite de saída; a continuação foi salva, mas o limite de ${budget.steps >= maxSteps ? 'chamadas ao modelo' : 'tokens da tarefa'} foi alcançado.`;
+      onEvent('response_truncated', { step: budget.steps, outputTokens, maxTokens: maxInferenceTokens, continuationScheduled: canContinue, visibleText: text.slice(0, 2000), toolCallsDiscarded: toolUses.length + (response?.truncatedToolCalls || []).length });
+      await onCheckpoint({ history, budget, status: canContinue ? 'running' : 'paused', ...(canContinue ? {} : { pauseReason: reason }) });
+      if (canContinue) continue;
       return { status: 'paused', text: reason, history, budget };
     }
     if (budget.tokens > maxTotalTokens) {

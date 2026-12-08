@@ -59,18 +59,22 @@ test('parses streamed text and complete tool input across arbitrary byte boundar
   assert.equal(result.streamTimings.firstTextMs >= 0, true);
 });
 
-test('discards incomplete streamed tool calls instead of returning executable content', async () => {
+test('returns incomplete streamed tool calls as discarded metadata after max_tokens', async () => {
   const client = new OllamaMessagesClient({
     fetchImpl: async () => eventResponse([
       event('message_start', { message: { content: [] } }),
       event('content_block_start', { index: 0, content_block: { type: 'tool_use', id: 'call-1', name: 'write_file', input: {} } }),
       event('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: '{"path":' } }),
       event('content_block_stop', { index: 0 }),
+      event('message_delta', { delta: { stop_reason: 'max_tokens', stop_sequence: null }, usage: { output_tokens: 32 } }),
       event('message_stop', {}),
     ]),
   });
 
-  await assert.rejects(client.createMessage({ model: 'test', maxTokens: 32, messages: [], stream: true }), /incomplete JSON.*no tool was executed/);
+  const result = await client.createMessage({ model: 'test', maxTokens: 32, messages: [], stream: true });
+  assert.deepEqual(result.content, []);
+  assert.deepEqual(result.truncatedToolCalls, [{ id: 'call-1', name: 'write_file' }]);
+  assert.equal(result.stop_reason, 'max_tokens');
 });
 
 test('rejects a stream that ends before message_stop', async () => {

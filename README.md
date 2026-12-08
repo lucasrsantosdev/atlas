@@ -64,7 +64,11 @@ O desenho mostra o caminho normal de uma chamada de ferramenta:
 
 ### Contexto e tarefas maiores
 
-O histórico canônico permanece salvo na sessão. Quando o prompt cresce, o compactador local monta uma cópia menor para a próxima inferência, mantendo instruções essenciais e pares recentes de chamada/resultado. O gatilho padrão é 90 mil tokens estimados, limitado também a 72% de `num_ctx`.
+O histórico canônico permanece salvo na sessão. Quando o prompt cresce, o compactador local monta uma cópia menor para a próxima inferência, mantendo instruções essenciais e pares recentes de chamada/resultado. O gatilho padrão é 90 mil tokens estimados. Antes de cada chamada, o Atlas limita a janela-alvo ao menor valor entre a configuração local, o teto informado pelo modelo (`/api/show`) e, quando disponível, o contexto carregado (`/api/ps`).
+
+O campo **Janela-alvo do Ollama** é um limite para o orçamento do Atlas; ele não configura o servidor Ollama. O endpoint Messages compatível não aceita `num_ctx` no corpo da requisição. Configure a janela no app/servidor Ollama ou com `OLLAMA_CONTEXT_LENGTH`, e confira o valor efetivamente carregado com `ollama ps`. O Atlas reserva espaço para saída e margem de segurança dentro da janela observada, reduzindo `max_tokens` da chamada se necessário. [Compatibilidade Anthropic do Ollama](https://docs.ollama.com/api/anthropic-compatibility) · [Tamanho de contexto do Ollama](https://docs.ollama.com/context-length)
+
+Se uma inferência terminar com `max_tokens`, o Atlas registra o texto parcial visível e uma instrução interna de continuação, descarta todas as chamadas de ferramenta daquela resposta e usa outro ciclo para continuar. Repetições preservam o texto completo na sessão, mas enviam ao modelo somente a cauda recente do trecho parcial, além do estado relevante. O ciclo só conclui quando o modelo terminar normalmente; se os ciclos ou o orçamento total acabarem, a sessão pausa com o ponto de retomada salvo. Uma resposta truncada nunca conta como conclusão.
 
 Para tarefas maiores, `run_phase` inicia um worker com contexto novo e um brief curto. Ele usa as mesmas ferramentas e o mesmo orçamento global, pode ter uma repetição e devolve uma nota curta ao coordenador. Fases são uma opção do loop; não viram um DAG nem escolhem todas as ações antecipadamente.
 

@@ -319,6 +319,7 @@ const progressLabels = {
   phase_attempt_finished: ['Tentativa da fase encerrada', '✓'],
   phase_finished: ['Fase finalizada', '✓'],
   response_truncated: ['Resposta atingiu o limite de saída', '!'],
+  context_window_adjusted: ['Janela real do Ollama detectada', '↻'],
   verification_failed: ['A verificação pediu correção', '!'],
   verification_passed: ['Verificação aprovada', '✓'],
   budget_stopped: ['Limite configurado alcançado', '!'],
@@ -343,7 +344,7 @@ function handleProgress(data) {
   }
   const [base, icon] = progressLabels[data.kind] || [String(data.kind || 'Atlas trabalhando'), '·'];
   let detail = '';
-  if (data.kind === 'inference_started') detail = `etapa ${data.step}; contexto estimado ${data.estimatedInputTokens} tokens`;
+  if (data.kind === 'inference_started') detail = `etapa ${data.step}; entrada estimada ${data.estimatedInputTokens}; janela ativa ${data.numCtx}; saída reservada ${data.outputReserveTokens} tokens`;
   else if (data.kind === 'inference_stream_open') detail = `cabeçalhos em ${(Number(data.headersMs) / 1000).toFixed(2)} s; recebendo conteúdo`;
   else if (data.kind === 'inference_stream_unavailable') detail = 'o resultado será exibido quando a resposta completa chegar';
   else if (data.kind === 'model_response' && data.streamTimings) {
@@ -359,6 +360,10 @@ function handleProgress(data) {
     detail = `${data.error || 'erro desconhecido'}${elapsed}`;
   }
   else if (data.kind === 'inference_retry_scheduled') detail = `${data.delayMs} ms`;
+  else if (data.kind === 'response_truncated') detail = data.continuationScheduled
+    ? 'trecho salvo; continuando em outra inferência sem executar chamadas incompletas'
+    : 'trecho e ponto de retomada salvos; o limite de ciclos ou tokens foi alcançado';
+  else if (data.kind === 'context_window_adjusted') detail = `${data.previousContextTokens} → ${data.activeContextTokens} tokens; recalculando o orçamento`;
   else if (data.kind === 'budget_stopped') detail = data.reason;
   const error = /failed|exceeded|stopped/i.test(data.kind || '');
   appendActivity(detail ? `${base}: ${detail}` : base, icon, error);

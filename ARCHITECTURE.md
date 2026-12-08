@@ -65,7 +65,11 @@ O compactador estrutural integrado:
 - cria resumo factual com nome da ferramenta, caminho/URL/comando/consulta, erro e trecho de resultado; descarta prosa antiga do assistente quando há evidência das ferramentas;
 - corta resultados individuais grandes antes de inseri-los no histórico.
 
-O gatilho padrão é 90.000 tokens estimados. O limite efetivo é o menor entre esse valor e 72% do --num-ctx configurado no harness, reservando 28% para a resposta e erro de estimativa. A API compatível não conta tokens exatamente; o harness estima por caracteres/4 e inclui system e schemas. --num-ctx não altera o servidor Ollama. Configure o servidor com janela compatível e confira ollama ps. Em uma janela de 4K/32K, o gatilho efetivo fica abaixo de 90K; atingir o padrão de 90K exige janela ativa de pelo menos 125K. Janelas maiores custam mais memória. [Context length do Ollama](https://github.com/ollama/ollama/blob/main/docs/context-length.mdx)
+O gatilho padrão é 90.000 tokens estimados. Para cada inferência, o limite ativo é o menor entre `--num-ctx`/janela-alvo, o teto do modelo lido em `/api/show` e o contexto carregado consultado em `/api/ps` (quando disponível). Dentro dele, o Atlas reserva até o `max_tokens` configurado, limitado a 40% da janela ativa, mais uma margem de 5% para erro de estimativa; o restante limita a entrada. O `max_tokens` enviado é reduzido novamente quando a entrada estimada exige mais espaço. A API compatível estima entrada por caracteres/4 e inclui system e schemas. A configuração do Atlas não altera a janela real do Ollama: o endpoint Messages compatível não documenta `num_ctx`. Configure-a no app/servidor ou com `OLLAMA_CONTEXT_LENGTH`, e confira com `ollama ps`. Janelas maiores consomem mais memória. [Context length do Ollama](https://docs.ollama.com/context-length) · [Compatibilidade Anthropic](https://docs.ollama.com/api/anthropic-compatibility)
+
+Se o servidor rejeitar a chamada por excesso de contexto e `/api/ps` revelar uma janela menor, o Atlas atualiza o limite e refaz o orçamento antes da próxima inferência. Essa recuperação consome um ciclo, pois a chamada rejeitada já foi enviada.
+
+Quando uma resposta retorna `stop_reason: max_tokens`, o Atlas não executa nenhuma ferramenta da resposta, mesmo as chamadas que pareçam completas. O texto visível é salvo no histórico, seguido por uma instrução interna para continuar a partir do corte. A próxima chamada recebe somente a cauda recente do trecho parcial (máximo 4.000 caracteres) e o estado útil, sem acumular instruções internas repetidas. O histórico canônico mantém os trechos integrais para a sessão. Cada continuação usa um ciclo normal; se o limite de chamadas ou tokens da tarefa acabar, o checkpoint pausa com a retomada salva. `max_tokens` nunca é tratado como conclusão.
 
 Esse compactador local é determinístico, não chama um segundo modelo e não baixa pesos. Gzip pode economizar espaço em disco, mas o conteúdo teria de ser descompactado antes do envio; portanto, não reduz tokens nem custo de inferência. Não usamos gzip como compactador do prompt.
 
@@ -87,7 +91,7 @@ O worker não persiste seu histórico separado. Os checkpoints mantêm o histór
 
 - Máximo padrão de 25 chamadas ao modelo e 300.000 tokens reportados/estimados por tarefa.
 - Checkpoint da conversa e do orçamento em .agent-harness/sessions.
-- Resposta truncada, IDs inválidos, falha de transporte e limites pausam com causa explícita.
+- IDs inválidos, falha de transporte e limites pausam com causa explícita. `max_tokens` agenda continuação no ciclo seguinte sem executar chamadas parciais; ao esgotar os ciclos, salva a retomada e pausa.
 - Falha transitória de inferência tenta novamente uma vez, com backoff; só reenvia o mesmo prompt, sem repetir ferramentas, e cada tentativa usa um passo do orçamento.
 - O checkpoint registra `pauseReason` e o último `lastFailure`, com código de transporte/status HTTP quando disponível.
 - Aprovação antes de escrita/edição, shell, clique, preenchimento e teclas no browser.
@@ -107,7 +111,7 @@ Iniciar domínio web:
 
 ## 9. Estado e evidência desta entrega
 
-O código contém compactação local determinística, comparação estimada de tokens/custos, pesquisa DuckDuckGo sem serviço auxiliar, leitura HTTP, automação Playwright e respostas incrementais na interface web. A suíte automatizada foi executada durante a implementação do streaming: `npm test` passou com 16 testes, sem falhas. Também passaram as verificações de sintaxe dos módulos alterados e `git diff --check`. Um smoke de integração local confirmou a requisição de streaming ao Ollama simulado, os eventos SSE, a conclusão do ciclo e a retomada de eventos por `Last-Event-ID`.
+O código contém compactação local determinística, comparação estimada de tokens/custos, pesquisa DuckDuckGo sem serviço auxiliar, leitura HTTP, automação Playwright e respostas incrementais na interface web. Na implementação anterior do streaming, `npm test` passou com 16 testes, sem falhas, e um smoke local com Ollama simulado confirmou o ciclo e a retomada SSE. Nesta atualização de orçamento de contexto e continuação, passaram `node --check` nos módulos/arquivos JavaScript alterados e `git diff --check`; a suíte automatizada e uma nova inferência local ainda precisam ser executadas para validar este comportamento atualizado.
 
 Próximos gates: repetir uma tarefa curta de código pela interface web com o modelo local; testar pesquisa e abertura de página reais; abrir uma página solicitada e confirmar que click/fill exigem aprovação; criar um histórico longo e conferir preservação de instruções, pares recentes e a separação entre o histórico canônico e o prompt enviado.
 

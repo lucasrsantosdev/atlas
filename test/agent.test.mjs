@@ -83,11 +83,17 @@ test('does not execute partial tool calls after a max_tokens response', async ()
   let executions = 0;
   const registry = emptyRegistry().register({ name: 'mutate', description: 'Mutate', input_schema: { type: 'object', properties: {}, required: [] }, execute: async () => { executions += 1; return { content: 'changed' }; } });
   const events = [];
-  const client = new FakeClient([reply('max_tokens', [call('partial', 'mutate')], { input_tokens: 25, output_tokens: 64 })]);
+  const client = new FakeClient([
+    reply('max_tokens', [call('partial', 'mutate')], { input_tokens: 25, output_tokens: 64 }),
+    reply('end_turn', [{ type: 'text', text: 'The change is complete and verified.' }]),
+  ]);
   const result = await runAgent({ client, model: 'qwen2.5:3b', registry, history: [], goal: 'Change the project.', maxTokens: 64, onEvent: (event, data) => events.push({ event, data }) });
-  assert.equal(result.status, 'paused');
+  assert.equal(result.status, 'completed');
   assert.equal(executions, 0);
   assert.equal(events.find(item => item.event === 'response_truncated').data.toolCallsDiscarded, 1);
+  assert.equal(events.find(item => item.event === 'response_truncated').data.continuationScheduled, true);
+  assert.match(client.requests[1].messages.at(-1).content, /nenhuma chamada de ferramenta/i);
+  assert.equal(result.history.some(message => message.role === 'assistant' && message.content?.[0]?.text?.includes('Change the project.')), false);
 });
 
 test('feeds a failed independent verifier back into the loop before completion', async () => {
