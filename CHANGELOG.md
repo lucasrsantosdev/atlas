@@ -4,3 +4,7 @@
 - Add minimal React client, Compose draft and regression/integration tests.
 - Preserve original core and robotics. Update version metadata and corresponding assertions.
 - Release blocked by pending quality gates.
+
+## 0.7.0 candidate
+
+- Scoped document catalog, optional Qdrant, domain routing and profiles, PDF OCR adapter, multi-domain API/UI. See QUALITY_GATES_070.md.

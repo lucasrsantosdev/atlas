@@ -3,13 +3,22 @@ services:
     build: .
     environment:
       OLLAMA_URL: http://ollama:11434
+      ATLAS_QDRANT: http://qdrant:6333
+      ATLAS_OCR: '1'
       ATLAS_ACCOUNTS: ${ATLAS_ACCOUNTS:?Configure server-side tokens}
-    ports: ["127.0.0.1:8000:8000"]
-    volumes: ["atlas-data:/app/data"]
+      ATLAS_RERANKER_PATH: ${ATLAS_RERANKER_PATH:-}
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+    ports: ['127.0.0.1:8000:8000']
+    volumes: ['atlas-data:/app/data','./models:/models:ro']
     networks: [private]
   ollama:
     image: ollama/ollama:latest
-    volumes: ["ollama-models:/root/.ollama"]
+    volumes: ['ollama-models:/root/.ollama']
+    networks: [private]
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    volumes: ['qdrant-data:/qdrant/storage']
     networks: [private]
 networks:
   private:
@@ -17,3 +26,4 @@ networks:
 volumes:
   atlas-data:
   ollama-models:
+  qdrant-data:
