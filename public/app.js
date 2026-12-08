@@ -318,7 +318,7 @@ const progressLabels = {
   phase_started: ['Iniciando uma fase isolada', '◌'],
   phase_attempt_finished: ['Tentativa da fase encerrada', '✓'],
   phase_finished: ['Fase finalizada', '✓'],
-  response_truncated: ['Resposta atingiu o limite de saída', '!'],
+  response_truncated: ['Ollama encerrou a inferência antes do fim', '!'],
   context_window_adjusted: ['Janela real do Ollama detectada', '↻'],
   verification_failed: ['A verificação pediu correção', '!'],
   verification_passed: ['Verificação aprovada', '✓'],
@@ -344,7 +344,11 @@ function handleProgress(data) {
   }
   const [base, icon] = progressLabels[data.kind] || [String(data.kind || 'Atlas trabalhando'), '·'];
   let detail = '';
-  if (data.kind === 'inference_started') detail = `etapa ${data.step}; entrada estimada ${data.estimatedInputTokens}; janela ativa ${data.numCtx}; saída reservada ${data.outputReserveTokens} tokens`;
+  if (data.kind === 'inference_started') {
+    const outputLimit = Number.isFinite(Number(data.maxTokens)) ? Number(data.maxTokens) : -1;
+    const outputCapacity = Number.isFinite(Number(data.estimatedOutputCapacityTokens)) ? Number(data.estimatedOutputCapacityTokens) : 'indisponível';
+    detail = `etapa ${data.step}; entrada estimada ${data.estimatedInputTokens}; janela enviada ao Ollama ${data.numCtx}; saída ${outputLimit === -1 ? '-1 (sem limite fixo)' : `${outputLimit} tokens`}; espaço estimado na janela ${outputCapacity} tokens`;
+  }
   else if (data.kind === 'inference_stream_open') detail = `cabeçalhos em ${(Number(data.headersMs) / 1000).toFixed(2)} s; recebendo conteúdo`;
   else if (data.kind === 'inference_stream_unavailable') detail = 'o resultado será exibido quando a resposta completa chegar';
   else if (data.kind === 'model_response' && data.streamTimings) {
@@ -504,10 +508,8 @@ function openSettings() {
   $('#setting-num-ctx').value = s.numCtx;
   $('#setting-compact').value = s.compactAtTokens;
   $('#setting-cycles').value = s.maxSteps;
-  $('#setting-output').value = s.maxTokens;
   $('#setting-temperature').value = s.temperature;
   $('#setting-internet').checked = s.internetAccess !== false;
-  $('#setting-terminal-media-only').checked = s.terminalMediaOnly === true;
   $('#setting-resend-thinking').checked = s.resendThinking !== false;
   $('#settings-error').textContent = '';
   $('#settings-modal-backdrop').classList.remove('hidden');
@@ -519,10 +521,8 @@ async function saveSettings() {
     numCtx: $('#setting-num-ctx').value,
     compactAtTokens: $('#setting-compact').value,
     maxSteps: $('#setting-cycles').value,
-    maxTokens: $('#setting-output').value,
     temperature: $('#setting-temperature').value,
     internetAccess: $('#setting-internet').checked,
-    terminalMediaOnly: $('#setting-terminal-media-only').checked,
     resendThinking: $('#setting-resend-thinking').checked,
   };
   try {

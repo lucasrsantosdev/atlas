@@ -171,7 +171,7 @@ function saveTruncatedResponse(history, text, response) {
   const discarded = toolNames.length ? ` Chamadas pedidas (${[...new Set(toolNames)].join(', ')}) foram descartadas sem execução.` : '';
   history.push({
     role: 'user',
-    content: `CONTINUAÇÃO INTERNA DO ATLAS: a inferência anterior atingiu max_tokens e a resposta ficou incompleta.${discarded} Nenhuma chamada de ferramenta desta resposta foi executada. Continue exatamente do ponto em que parou; não repita a parte já escrita, não presuma efeitos e não declare a tarefa concluída sem verificar o resultado. Se precisar de uma ferramenta, envie uma chamada completa.`,
+    content: `CONTINUAÇÃO INTERNA DO ATLAS: a inferência anterior terminou antes de concluir a resposta.${discarded} Nenhuma chamada de ferramenta desta resposta foi executada. Continue exatamente do ponto em que parou; não repita a parte já escrita, não presuma efeitos e não declare a tarefa concluída sem verificar o resultado. Se precisar de uma ferramenta, envie uma chamada completa.`,
     atlasContinuation: true,
   });
   if (previousNote && !text) history[history.length - 1].content += ' A resposta anterior também foi truncada sem texto visível.';
@@ -184,6 +184,7 @@ async function executeToolCall({ call, client, model, registry, io, budget, limi
   let isError = false;
   try {
     if (typeof call.id !== 'string' || !call.id) throw new Error('Tool call is missing its id');
+    if (call.name === 'run_phase' && !enablePhases) throw new Error('run_phase is disabled in the selected tool domain.');
     const tool = call.name === 'run_phase' ? PHASE_TOOL : registry.get(call.name);
     if (!tool) throw new Error(`Unknown tool: ${call.name}`);
     const input = call.input ?? {};
@@ -283,7 +284,7 @@ export async function runAgent({
   compactAtTokens = 90_000,
   costRates = { inputUsdPerMillion: 0.10, outputUsdPerMillion: 0.50, longContextAtTokens: 100_000, longContextMultiplier: 5 },
   approvalMode = 'selective',
-  maxTokens = 1024,
+  maxTokens = -1,
   temperature = 0.2,
   enablePhases = true,
   phaseDepth = 0,
@@ -331,14 +332,13 @@ export async function runAgent({
     const includePhases = enablePhases && phaseDepth < phaseMaxDepth;
     const toolSchemas = registry.schemas({ includePhases });
     if (includePhases) toolSchemas.push(PHASE_TOOL);
-    if (typeof client.getRunningContext === 'function') {
-      const observedContext = await client.getRunningContext(model, signal);
-      if (Number.isSafeInteger(observedContext) && observedContext > 0) runningContextLimit = observedContext;
-    }
     const activeContextLimit = Math.max(128, Math.min(Number(numCtx) || 4096,
       modelContextLimit || Number.MAX_SAFE_INTEGER, runningContextLimit || Number.MAX_SAFE_INTEGER));
     const outputSafetyTokens = Math.max(64, Math.floor(activeContextLimit * 0.05));
-    const outputReserve = Math.max(1, Math.min(Number(maxTokens) || 1024, Math.floor(activeContextLimit * 0.4)));
+    const requestedOutputLimit = Number.isSafeInteger(Number(maxTokens)) ? Number(maxTokens) : -1;
+    const outputReserve = requestedOutputLimit === -1
+      ? Math.max(1, Math.floor(activeContextLimit * 0.4))
+      : Math.max(1, Math.min(requestedOutputLimit, Math.floor(activeContextLimit * 0.4)));
     const effectiveContextLimit = Math.max(1, Math.min(compactAtTokens, activeContextLimit - outputSafetyTokens - outputReserve));
     const requestPrefix = [{ role: 'system', content: system }];
     const toolsMessage = { role: 'tools', content: toolSchemas };
@@ -366,9 +366,10 @@ export async function runAgent({
     let contextChanged = false;
     const maxInferenceRetries = Math.min(1, Math.max(0, Number(limits.maxInferenceRetries ?? 1)));
     let retriesUsed = 0;
+    const requestMaxTokens = requestedOutputLimit === -1 ? -1 : Math.min(maxInferenceTokens, requestedOutputLimit);
     while (!requestCompleted) {
       budget.steps += 1;
-      onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens: maxInferenceTokens, configuredMaxTokens: maxTokens, numCtx: activeContextLimit, configuredNumCtx: numCtx, outputReserveTokens: outputReserve, toolCount: toolSchemas.length, retry: retriesUsed });
+      onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens: requestMaxTokens, configuredMaxTokens: requestMaxTokens, numCtx: activeContextLimit, configuredNumCtx: numCtx, outputReserveTokens: outputReserve, estimatedOutputCapacityTokens: maxInferenceTokens, toolCount: toolSchemas.length, retry: retriesUsed });
       await onCheckpoint({ history, budget, status: 'running' });
       const inferenceStartedAt = Date.now();
       let pendingStreamText = '';
@@ -381,7 +382,7 @@ export async function runAgent({
       };
       try {
         response = await client.createMessage({
-          model, maxTokens: maxInferenceTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
+          model, maxTokens: requestMaxTokens, numCtx: activeContextLimit, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
           stream: streamResponses,
           onStream: streamResponses ? event => {
             if (event.type === 'stream_open') {
@@ -474,9 +475,9 @@ export async function runAgent({
       saveTruncatedResponse(history, text, response);
       const canContinue = budget.steps < maxSteps && budget.tokens < maxTotalTokens;
       const reason = canContinue
-        ? 'A resposta atingiu o limite de saída; o Atlas preservou o trecho visível e vai continuar em outra inferência.'
-        : `A resposta atingiu o limite de saída; a continuação foi salva, mas o limite de ${budget.steps >= maxSteps ? 'chamadas ao modelo' : 'tokens da tarefa'} foi alcançado.`;
-      onEvent('response_truncated', { step: budget.steps, outputTokens, maxTokens: maxInferenceTokens, continuationScheduled: canContinue, visibleText: text.slice(0, 2000), toolCallsDiscarded: toolUses.length + (response?.truncatedToolCalls || []).length });
+        ? 'Ollama encerrou a geração antes da conclusão; o Atlas preservou o trecho visível e vai continuar em outra inferência.'
+        : `Ollama encerrou a geração antes da conclusão; a continuação foi salva, mas o limite de ${budget.steps >= maxSteps ? 'chamadas ao modelo' : 'tokens da tarefa'} foi alcançado.`;
+      onEvent('response_truncated', { step: budget.steps, outputTokens, maxTokens: requestMaxTokens, continuationScheduled: canContinue, visibleText: text.slice(0, 2000), toolCallsDiscarded: toolUses.length + (response?.truncatedToolCalls || []).length });
       await onCheckpoint({ history, budget, status: canContinue ? 'running' : 'paused', ...(canContinue ? {} : { pauseReason: reason }) });
       if (canContinue) continue;
       return { status: 'paused', text: reason, history, budget };

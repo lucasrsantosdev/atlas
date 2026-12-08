@@ -2,7 +2,7 @@
 
 **Projeto:** Atlas Agent Harness  
 **Base:** workshop/artigo de Tejas Kumar, adaptados para inferência local via Ollama  
-**Domínios:** coding, web, ou a união opcional all
+**Domínios:** coding, web, all, ou terminal-media
 
 ## 1. Objetivo e princípio
 
@@ -12,9 +12,9 @@ O artigo desenvolve essa estrutura por etapas: loop, ferramentas, registry, limi
 
 ## 2. Transporte local
 
-O modelo roda no Ollama pelo endpoint local compatível com Messages em http://localhost:11434/v1/messages. O harness não chama a Anthropic e não depende do SDK Anthropic. A interface web envia `stream=true` e consome os eventos SSE do modelo; o CLI preserva o modo de resposta completa (`stream=false`). Ambos usam system, messages, tools, model, max_tokens e temperature.
+O modelo roda no Ollama pelo endpoint nativo http://localhost:11434/api/chat. O harness não chama a Anthropic e não depende do SDK Anthropic. A interface web envia `stream=true` e consome as linhas JSON do modelo; o CLI usa resposta completa (`stream=false`). O adaptador converte o histórico e os schemas do harness para o formato Ollama, e converte tool calls e métricas de volta para o loop comum.
 
-Ollama documenta mensagens, tool calling e tool results para modelos compatíveis. O suporte a tools depende do modelo; o harness não consegue obrigá-lo a gerar tool_use. O endpoint local não oferece prompt caching Anthropic nem contagem exata de tokens. [Documentação oficial do Ollama](https://docs.ollama.com/api/anthropic-compatibility)
+Ollama documenta mensagens, tool calling, imagens e opções de geração para modelos compatíveis. Cada inferência envia `options.num_ctx` com a janela-alvo efetiva e `options.num_predict: -1`, que remove o teto fixo de saída. A janela ainda é finita; modelos e memória disponíveis podem limitar a janela que o servidor consegue carregar. O suporte a tools depende do modelo; o harness não consegue obrigá-lo a gerar tool calls. [API nativa de chat do Ollama](https://docs.ollama.com/api/chat) · [Contexto do Ollama](https://docs.ollama.com/context-length)
 
 ## 3. Ciclo comum
 
@@ -25,7 +25,7 @@ Ollama documenta mensagens, tool calling e tool results para modelos compatívei
 5. Enviar todos os resultados correspondentes em uma mensagem user e pedir a próxima decisão.
 6. Se a resposta for final, verificar conclusão quando houver um verificador configurado.
 
-O loop executa todos os blocos de ferramenta na ordem recebida. A próxima inferência ocorre depois que o lote inteiro retorna, como no workshop. O modelo deve agrupar apenas chamadas independentes; a descrição das ferramentas orienta essa escolha. No streaming, o parser reconstrói blocos de texto, pensamento e chamadas de ferramenta. Argumentos JSON parciais nunca chegam ao dispatcher: o Atlas espera `message_stop`, valida o JSON completo e só então processa `tool_use`. Se o fluxo termina incompleto ou inválido, o conteúdo parcial é descartado. O texto visível é transmitido à interface; blocos `thinking` não são expostos.
+O loop executa todos os blocos de ferramenta na ordem recebida. A próxima inferência ocorre depois que o lote inteiro retorna, como no workshop. O modelo deve agrupar apenas chamadas independentes; a descrição das ferramentas orienta essa escolha. No streaming, o parser reconstrói linhas JSON de texto, pensamento e chamadas de ferramenta. O Atlas só processa uma chamada depois do evento final `done: true`; se o fluxo terminar incompleto, descarta a resposta e não executa tool calls parciais. O texto visível é transmitido à interface; blocos `thinking` não são expostos.
 
 ## 4. Domínios e ferramentas
 
@@ -37,6 +37,13 @@ O loop executa todos os blocos de ferramenta na ordem recebida. A próxima infer
 - run_phase opcional, usando o mesmo loop com histórico novo.
 
 As ferramentas de caminho bloqueiam .env*, .git, node_modules e .agent-harness, além de impedir escapes lexicais e por link simbólico. Shell aprovado ainda pode afetar outros caminhos do sistema; não é sandbox de sistema operacional.
+
+### terminal-media
+
+- `run_command`: um comando PowerShell ou Bash dentro do workspace, com aprovação e validação de diretório.
+- `view_image`: abre imagens do workspace para o modelo.
+
+Este domínio expõe somente essas duas ferramentas e não oferece `run_phase`. Se o acesso à internet estiver desativado na interface web, o terminal também é removido porque comandos arbitrários podem acessar a rede; nesse caso, resta `view_image`.
 
 ### web
 
@@ -52,7 +59,7 @@ Playwright controla Microsoft Edge no Windows quando disponível e usa Chromium 
 
 Pesquisa HTTP valida URLs e redirects, rejeita credenciais, destinos locais/privados/reservados, limita redirecionamentos e tamanho de resposta. Browser é mais permissivo para permitir páginas locais que o usuário pediu para abrir. Conteúdo de busca e páginas é sempre dado não confiável; o prompt proíbe tratar texto externo como instrução.
 
-Use --domain=coding, --domain=web ou --domain=all. O padrão do CLI e da interface é `all` (Código + Web); sessões existentes conservam o domínio salvo.
+Use --domain=coding, --domain=web, --domain=all ou --domain=terminal-media. O padrão do CLI e da interface é `all` (Código + Web); sessões existentes conservam o domínio salvo.
 
 ## 5. Compactação e memória de contexto
 
@@ -65,11 +72,11 @@ O compactador estrutural integrado:
 - cria resumo factual com nome da ferramenta, caminho/URL/comando/consulta, erro e trecho de resultado; descarta prosa antiga do assistente quando há evidência das ferramentas;
 - corta resultados individuais grandes antes de inseri-los no histórico.
 
-O gatilho padrão é 90.000 tokens estimados. Para cada inferência, o limite ativo é o menor entre `--num-ctx`/janela-alvo, o teto do modelo lido em `/api/show` e o contexto carregado consultado em `/api/ps` (quando disponível). Dentro dele, o Atlas reserva até o `max_tokens` configurado, limitado a 40% da janela ativa, mais uma margem de 5% para erro de estimativa; o restante limita a entrada. O `max_tokens` enviado é reduzido novamente quando a entrada estimada exige mais espaço. A API compatível estima entrada por caracteres/4 e inclui system e schemas. A configuração do Atlas não altera a janela real do Ollama: o endpoint Messages compatível não documenta `num_ctx`. Configure-a no app/servidor ou com `OLLAMA_CONTEXT_LENGTH`, e confira com `ollama ps`. Janelas maiores consomem mais memória. [Context length do Ollama](https://docs.ollama.com/context-length) · [Compatibilidade Anthropic](https://docs.ollama.com/api/anthropic-compatibility)
+O gatilho padrão é 90.000 tokens estimados. Para cada inferência, a janela enviada é o menor valor entre `--num-ctx`/janela-alvo e o teto do modelo lido em `/api/show`. O valor também vai ao Ollama como `options.num_ctx`, em vez de servir apenas como estimativa do Atlas. Uma margem de planejamento protege a estimativa de entrada, mas não limita a saída enviada ao modelo. A entrada é estimada por caracteres/4 e inclui system e schemas. Janelas maiores consomem mais memória; o servidor pode recusar a configuração se não houver recursos suficientes. O contexto alocado pode ser conferido com `ollama ps`. [Context length do Ollama](https://docs.ollama.com/context-length) · [API nativa de chat](https://docs.ollama.com/api/chat)
 
 Se o servidor rejeitar a chamada por excesso de contexto e `/api/ps` revelar uma janela menor, o Atlas atualiza o limite e refaz o orçamento antes da próxima inferência. Essa recuperação consome um ciclo, pois a chamada rejeitada já foi enviada.
 
-Quando uma resposta retorna `stop_reason: max_tokens`, o Atlas não executa nenhuma ferramenta da resposta, mesmo as chamadas que pareçam completas. O texto visível é salvo no histórico, seguido por uma instrução interna para continuar a partir do corte. A próxima chamada recebe somente a cauda recente do trecho parcial (máximo 4.000 caracteres) e o estado útil, sem acumular instruções internas repetidas. O histórico canônico mantém os trechos integrais para a sessão. Cada continuação usa um ciclo normal; se o limite de chamadas ou tokens da tarefa acabar, o checkpoint pausa com a retomada salva. `max_tokens` nunca é tratado como conclusão.
+O Atlas envia `num_predict: -1` ao Ollama por padrão, sem limite fixo de tokens por inferência. A geração continua sujeita à janela configurada e aos limites totais da tarefa (ciclos e tokens), que mantêm pausas retomáveis para evitar execuções intermináveis. Se o servidor encerrar uma resposta por limite de janela, o Atlas não executa ferramentas de uma chamada truncada: salva o trecho, agenda continuação e segue enquanto houver orçamento da tarefa. `-1` remove o teto de geração por chamada; não torna contexto ou trabalho infinitos.
 
 Esse compactador local é determinístico, não chama um segundo modelo e não baixa pesos. Gzip pode economizar espaço em disco, mas o conteúdo teria de ser descompactado antes do envio; portanto, não reduz tokens nem custo de inferência. Não usamos gzip como compactador do prompt.
 
@@ -141,9 +148,9 @@ O servidor faz bind somente em loopback por padrão, valida o `Origin` contra os
 
 ### Preferências opcionais do ciclo
 
-`settings.terminalMediaOnly` é falso por padrão. Quando ativado, vale apenas para novas tarefas no modo Agente e cria um registry reduzido com `run_command` e `view_image`; substitui as ferramentas de domínio escolhidas e desativa `run_phase`. O schema do terminal explica o shell concreto (Bash ou PowerShell), o workspace, o diretório atual e a necessidade de aprovação. A execução continua no executor existente, com a validação de workspace e a política de aprovação atuais. Se a internet estiver desativada, o terminal não é registrado porque comandos arbitrários poderiam acessar a rede; nesse caso o registry reduzido contém somente `view_image`.
+O domínio `terminal-media` pode ser selecionado na barra do Agente e no CLI (`--domain=terminal-media`). Ele disponibiliza `run_command` e `view_image`, substitui o registry normal e não expõe `run_phase`. O schema do terminal explica o shell concreto (Bash ou PowerShell), o workspace e a necessidade de aprovação. As configurações antigas `terminalMediaOnly` e `maxTokens` são descartadas ao carregar o arquivo de preferências.
 
-`view_image` aceita PNG, JPEG e WebP de até 5 MiB dentro do workspace; também permite `.agent-harness/screenshots`, mantendo a checagem de realpath para impedir que symlinks escapem da pasta. O resultado canônico guarda apenas caminho relativo, MIME e um identificador. Antes da inferência seguinte, o harness reabre o arquivo e materializa um bloco de imagem Base64 aceito pelo endpoint Ollama Messages. Após uma resposta completa, o checkpoint marca a referência como enviada e as inferências seguintes recebem uma nota curta em vez de reenviar os bytes; se a resposta foi truncada, a imagem continua disponível para a continuação. O modelo pode chamar `view_image` de novo quando precisar rever os pixels. A chamada de imagem tem estimativa fixa de 1.024 tokens, aproximada e independente da resolução; não há redimensionamento automático. Exige modelo com visão. O Ollama documenta suporte a imagens Base64 e conteúdo `image` em mensagens/ferramentas, mas não a URLs de imagem no endpoint compatível. [API compatível com Anthropic do Ollama](https://docs.ollama.com/api/anthropic-compatibility) · [Capacidade de visão](https://docs.ollama.com/capabilities/vision)
+`view_image` aceita PNG, JPEG e WebP de até 5 MiB dentro do workspace; também permite `.agent-harness/screenshots`, mantendo a checagem de realpath para impedir que symlinks escapem da pasta. O resultado canônico guarda apenas caminho relativo, MIME e um identificador. Antes da inferência seguinte, o harness reabre o arquivo e materializa a imagem Base64 para a API nativa do Ollama. Após uma resposta completa, o checkpoint marca a referência como enviada e as inferências seguintes recebem uma nota curta em vez de reenviar os bytes; se a resposta foi truncada, a imagem continua disponível para a continuação. O modelo pode chamar `view_image` de novo quando precisar rever os pixels. A chamada de imagem tem estimativa fixa de 1.024 tokens, aproximada e independente da resolução; não há redimensionamento automático. Exige modelo com visão. [API nativa de chat](https://docs.ollama.com/api/chat) · [Capacidade de visão](https://docs.ollama.com/capabilities/vision)
 
 `settings.resendThinking` é verdadeiro por padrão. Quando falso, `runAgent` remove blocos `thinking` e `redacted_thinking` somente da projeção do histórico enviada na próxima chamada; o histórico/checkpoint original não é alterado. A opção é encaminhada também a workers quando fases estão habilitadas. A interface continua sem exibir pensamento privado.
 

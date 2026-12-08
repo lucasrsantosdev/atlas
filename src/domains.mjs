@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { ToolRegistry } from './tool-registry.mjs';
 import { createCodingTools } from './coding-tools.mjs';
+import { createMediaTools } from './media-tools.mjs';
 import { BrowserController, createBrowserTools } from './browser-tools.mjs';
 import { createWebResearchTools } from './web-tools.mjs';
 
@@ -11,9 +12,33 @@ function mergeRegistries(registries) {
 }
 
 export function createDomain({ domain = 'all', workspace, shell, headless = false, internetEnabled = true } = {}) {
+  if (domain === 'terminal-media') {
+    const coding = createCodingTools({ workspace, shell, allowShell: internetEnabled });
+    const media = createMediaTools({ workspace });
+    const registry = new ToolRegistry();
+    const terminal = coding.get('run_command');
+    if (terminal) {
+      const shellName = process.platform === 'win32' ? 'PowerShell' : 'Bash';
+      registry.register({
+        ...terminal,
+        description: `Run one ${shellName} command in the authorized workspace. Use this terminal tool for creating and editing files, running tests/builds, and checking results. Commands run under the workspace root or the supplied cwd. The harness asks for approval before execution.`,
+        input_schema: {
+          ...terminal.input_schema,
+          properties: {
+            ...terminal.input_schema.properties,
+            command: { type: 'string', description: `A complete ${shellName} command. Keep it focused on the user’s task and use workspace-relative paths.` },
+            cwd: { type: 'string', description: 'Optional workspace-relative directory; defaults to the project root.' },
+          },
+        },
+      });
+    }
+    registry.register(media.get('view_image'));
+    return { registry, browser: null };
+  }
+
   const includeCoding = domain === 'coding' || domain === 'all';
   const includeWeb = domain === 'web' || domain === 'all';
-  if (!includeCoding && !includeWeb) throw new Error(`Unknown domain "${domain}". Choose coding, web, or all.`);
+  if (!includeCoding && !includeWeb) throw new Error(`Unknown domain "${domain}". Choose coding, web, all, or terminal-media.`);
 
   const registries = [];
   if (includeCoding) registries.push(createCodingTools({ workspace, shell, allowShell: internetEnabled }));

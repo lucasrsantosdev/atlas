@@ -38,7 +38,9 @@ Abra <http://127.0.0.1:4173>. A lista de modelos é carregada do Ollama local. P
 npm start -- --workspace=. --model=gemma4:e4b
 ```
 
-Sem `--domain`, o Agente habilita **Código + Web**. Para restringir o CLI: `--domain=coding`, `--domain=web` ou `--domain=all`.
+Sem `--domain`, o Agente habilita **Código + Web**. Use `--domain=coding`, `--domain=web` ou `--domain=all` para escolher o conjunto de ferramentas; `--domain=terminal-media` oferece somente terminal e visualização de imagem.
+
+O harness envia a janela `num_ctx` configurada diretamente ao Ollama e usa `num_predict: -1` por padrão, sem teto fixo de saída por inferência. O contexto continua finito, e os limites de ciclos/tokens da tarefa permanecem ativos para que uma pausa possa ser retomada.
 
 ### Modelo recomendado
 
@@ -57,18 +59,18 @@ Baixe-o com `ollama pull gemma4:e4b`. O comando do CLI acima já mostra como esc
 O desenho mostra o caminho normal de uma chamada de ferramenta:
 
 1. **Pedido e estado:** o Atlas guarda a conversa e o workspace na sessão. O prompt de sistema, as mensagens e os schemas ativos formam a entrada de cada chamada.
-2. **Inferência local:** `runAgent` envia esse contexto ao endpoint Messages compatível do Ollama. A resposta pode ser texto final ou um ou mais `tool_use`.
+2. **Inferência local:** `runAgent` envia esse contexto à API nativa `/api/chat` do Ollama, incluindo a janela `num_ctx` e `num_predict: -1`. A resposta pode ser texto final ou uma ou mais chamadas de ferramenta.
 3. **Fronteira de execução:** cada chamada passa pelo registry. O harness valida o nome e os argumentos, aplica o domínio e pede aprovação quando a política exigir.
 4. **Resultado e continuidade:** a ferramenta roda no executor registrado. O Atlas grava o resultado como `tool_result` e o devolve ao modelo; o loop continua com a evidência da execução.
 5. **Saída:** quando o modelo termina, a sessão recebe o estado final ou pausado. O verificador independente é um ponto opcional do loop e precisa ser configurado pelo chamador; a UI atual não declara uma verificação automática universal.
 
 ### Contexto e tarefas maiores
 
-O histórico canônico permanece salvo na sessão. Quando o prompt cresce, o compactador local monta uma cópia menor para a próxima inferência, mantendo instruções essenciais e pares recentes de chamada/resultado. O gatilho padrão é 90 mil tokens estimados. Antes de cada chamada, o Atlas limita a janela-alvo ao menor valor entre a configuração local, o teto informado pelo modelo (`/api/show`) e, quando disponível, o contexto carregado (`/api/ps`).
+O histórico canônico permanece salvo na sessão. Quando o prompt cresce, o compactador local monta uma cópia menor para a próxima inferência, mantendo instruções essenciais e pares recentes de chamada/resultado. O gatilho padrão é 90 mil tokens estimados. Antes de cada chamada, o Atlas limita a janela-alvo ao menor valor entre a configuração local e o teto informado pelo modelo (`/api/show`) e envia o valor efetivo ao Ollama como `options.num_ctx`.
 
-O campo **Janela-alvo do Ollama** é um limite para o orçamento do Atlas; ele não configura o servidor Ollama. O endpoint Messages compatível não aceita `num_ctx` no corpo da requisição. Configure a janela no app/servidor Ollama ou com `OLLAMA_CONTEXT_LENGTH`, e confira o valor efetivamente carregado com `ollama ps`. O Atlas reserva espaço para saída e margem de segurança dentro da janela observada, reduzindo `max_tokens` da chamada se necessário. [Compatibilidade Anthropic do Ollama](https://docs.ollama.com/api/anthropic-compatibility) · [Tamanho de contexto do Ollama](https://docs.ollama.com/context-length)
+O Atlas envia `num_predict: -1`, sem limite fixo de tokens para uma inferência. O modelo pode gerar até encerrar a resposta ou preencher a janela de contexto; os limites de ciclos e tokens totais da tarefa continuam ativos. Janelas grandes precisam de memória suficiente e podem ser recusadas pelo servidor. Confira o contexto carregado com `ollama ps`. [API nativa de chat](https://docs.ollama.com/api/chat) · [Tamanho de contexto do Ollama](https://docs.ollama.com/context-length)
 
-Se uma inferência terminar com `max_tokens`, o Atlas registra o texto parcial visível e uma instrução interna de continuação, descarta todas as chamadas de ferramenta daquela resposta e usa outro ciclo para continuar. Repetições preservam o texto completo na sessão, mas enviam ao modelo somente a cauda recente do trecho parcial, além do estado relevante. O ciclo só conclui quando o modelo terminar normalmente; se os ciclos ou o orçamento total acabarem, a sessão pausa com o ponto de retomada salvo. Uma resposta truncada nunca conta como conclusão.
+Se o Ollama encerrar a geração por falta de espaço na janela, o Atlas registra o texto parcial visível e uma instrução interna de continuação, descarta todas as chamadas de ferramenta daquela resposta e usa outro ciclo para continuar. Repetições preservam o texto completo na sessão, mas enviam ao modelo somente a cauda recente do trecho parcial, além do estado relevante. O ciclo só conclui quando o modelo terminar normalmente; se os ciclos ou o orçamento total acabarem, a sessão pausa com o ponto de retomada salvo. Uma resposta truncada nunca conta como conclusão.
 
 Para tarefas maiores, `run_phase` inicia um worker com contexto novo e um brief curto. Ele usa as mesmas ferramentas e o mesmo orçamento global, pode ter uma repetição e devolve uma nota curta ao coordenador. Fases são uma opção do loop; não viram um DAG nem escolhem todas as ações antecipadamente.
 
@@ -80,6 +82,7 @@ Para tarefas maiores, `run_phase` inicia um worker com contexto novo e um brief 
 | **Agente — Código + Web** | Arquivos, comandos, pesquisa web e browser | Padrão para tarefas que podem combinar implementação e navegação. |
 | **Agente — Só código** | Arquivos e comandos | Implementação dentro do workspace escolhido. |
 | **Agente — Só Web** | Pesquisa e browser | Pesquisa ou automação de páginas. |
+| **Agente — Terminal + imagem** | Terminal e `view_image` | Domínio enxuto com exatamente duas ferramentas e sem fases. |
 
 O Agente oferece três políticas de aprovação: **Só o necessário** (pede nas ferramentas marcadas), **Perguntar em cada ação** e **Aprovar tudo**. O último modo só aceita chamadas já registradas e continua sujeito ao dispatcher e às validações do harness. O limite padrão é 25 chamadas ao modelo e pode ser ajustado por tarefa.
 
@@ -96,9 +99,9 @@ Isso limita as ferramentas do Atlas. Não configura o firewall do Windows nem re
 
 ### Opções de ferramentas do Agente
 
-Em **Configurações**, o **modo enxuto** é opcional e vem desativado para manter o ciclo padrão. Quando ligado, substitui as ferramentas do domínio selecionado por apenas `run_command` (terminal Bash no Linux/macOS ou PowerShell no Windows) e `view_image`. O modelo pode editar e verificar arquivos pelo terminal; `run_phase` não é oferecida nesse modo. Se o acesso à internet estiver desativado, a proteção existente também remove o terminal, deixando apenas a visualização de imagens.
+O domínio **Terminal + imagem** fica disponível na barra do Agente e no CLI com `--domain=terminal-media`. Ele substitui o registry padrão por `run_command` (Bash no Linux/macOS ou PowerShell no Windows) e `view_image`; `run_phase` não é oferecida nesse domínio. Se o acesso à internet estiver desativado na interface web, a proteção existente também remove o terminal, deixando apenas a visualização de imagens.
 
-`view_image` lê uma imagem local PNG, JPEG ou WebP dentro do workspace (também aceita capturas do Atlas em `.agent-harness/screenshots`) e a envia uma única vez como entrada visual na inferência seguinte. O arquivo não é copiado em base64 para o histórico da sessão. O limite é 5 MiB; imagens maiores precisam ser reduzidas pelo usuário. A estimativa de contexto reserva 1.024 tokens por imagem, como aproximação; a quantidade efetiva depende do modelo. É necessário selecionar um modelo com visão; modelos somente de texto não conseguem analisar pixels. O formato de imagem Base64 no endpoint Messages do Ollama é documentado [aqui](https://docs.ollama.com/api/anthropic-compatibility#endpoints).
+`view_image` lê uma imagem local PNG, JPEG ou WebP dentro do workspace (também aceita capturas do Atlas em `.agent-harness/screenshots`) e a envia uma única vez como entrada visual na inferência seguinte. O arquivo não é copiado em base64 para o histórico da sessão. O limite é 5 MiB; imagens maiores precisam ser reduzidas pelo usuário. A estimativa de contexto reserva 1.024 tokens por imagem, como aproximação; a quantidade efetiva depende do modelo. É necessário selecionar um modelo com visão; modelos somente de texto não conseguem analisar pixels. O formato de imagem Base64 é documentado na [API nativa de chat do Ollama](https://docs.ollama.com/api/chat).
 
 A opção **Reenviar blocos thinking entre inferências** vem ativada para preservar o comportamento atual. Ao desativá-la, o Atlas remove blocos `thinking`/`redacted_thinking` apenas da cópia enviada ao modelo; o checkpoint canônico permanece intacto. Essa opção não expõe nem mostra cadeia de pensamento na interface.
 
@@ -120,14 +123,14 @@ O shell aprovado não é um sandbox do sistema operacional. O conteúdo de pági
 
 ## Tecnologias
 
-Node.js e JavaScript ES modules executam o servidor e o loop; Ollama fornece inferência local pelo endpoint Messages compatível; Playwright controla o browser; HTML, CSS, JavaScript e Server-Sent Events formam a interface. A pesquisa web é implementada no próprio projeto, sem chave ou serviço auxiliar.
+Node.js e JavaScript ES modules executam o servidor e o loop; Ollama fornece inferência local pela API nativa de chat; Playwright controla o browser; HTML, CSS, JavaScript e Server-Sent Events formam a interface web. A pesquisa web é implementada no próprio projeto, sem chave ou serviço auxiliar.
 
 ## Mais detalhes
 
 - [Arquitetura do harness](ARCHITECTURE.md)
 - [Código-fonte da animação do loop](docs/agent-loop.html)
 - [Artigo do workshop que inspirou o loop](https://tej.as/blog/how-to-build-a-coding-agent-harness)
-- [Compatibilidade Messages e tool calling do Ollama](https://docs.ollama.com/api/anthropic-compatibility)
+- [API nativa de chat e tool calling do Ollama](https://docs.ollama.com/api/chat)
 - [Playwright](https://playwright.dev/)
 
 O Atlas adapta a estrutura incremental do workshop ao Ollama local: um loop único, registry com schemas e executores, limites, aprovações, compactação e fases. O workshop usa o SDK Anthropic e a API de compactação do Claude; este projeto envia requisições locais e faz compactação estrutural no próprio harness.

@@ -7,6 +7,20 @@ const emptyRegistry = () => new ToolRegistry();
 const call = (id, name, input = {}) => ({ type: 'tool_use', id, name, input });
 const reply = (stop_reason, content, usage = { input_tokens: 10, output_tokens: 5 }) => ({ stop_reason, content, usage });
 
+test('defaults to unlimited Ollama generation while sending the context window setting', async () => {
+  const client = new FakeClient([reply('end_turn', [{ type: 'text', text: 'Done.' }])]);
+  const events = [];
+  const result = await runAgent({
+    client, model: 'gemma4:e4b', registry: emptyRegistry(), history: [], goal: 'Answer.', numCtx: 10_000,
+    onEvent: (event, data) => events.push({ event, data }),
+  });
+  assert.equal(result.status, 'completed');
+  assert.equal(client.requests[0].maxTokens, -1);
+  assert.equal(client.requests[0].numCtx, 10_000);
+  assert.equal(events.find(item => item.event === 'inference_started').data.maxTokens, -1);
+  assert.ok(events.find(item => item.event === 'inference_started').data.estimatedOutputCapacityTokens > 0);
+});
+
 class FakeClient {
   constructor(responses) { this.responses = [...responses]; this.requests = []; }
   async createMessage(request) { this.requests.push(structuredClone(request)); return this.responses.shift(); }
@@ -125,6 +139,21 @@ test('phase tool starts a fresh conversation and returns a short note', async ()
   assert.equal(client.requests[1].messages.length, 1);
   assert.match(client.requests[1].messages[0].content, /Inspect main.py/);
   assert.match(client.requests[2].messages.at(-1).content[0].content, /Phase note/);
+});
+
+test('terminal-media style domain cannot recover and execute a pending run_phase call', async () => {
+  const client = new FakeClient([
+    reply('tool_use', [call('disabled-phase', 'run_phase', { brief: 'Do work.' })]),
+    reply('end_turn', [{ type: 'text', text: 'I saw that phases are unavailable.' }]),
+  ]);
+  const events = [];
+  const result = await runAgent({
+    client, model: 'gemma4:e4b', registry: emptyRegistry(), history: [], goal: 'Continue.', enablePhases: false,
+    onEvent: (event, data) => events.push({ event, data }),
+  });
+  assert.equal(result.status, 'completed');
+  assert.equal(events.some(item => item.event === 'phase_started'), false);
+  assert.match(client.requests[1].messages.at(-1).content[0].content, /run_phase is disabled/);
 });
 
 test('halts before a model call beyond the task step budget', async () => {
