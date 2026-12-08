@@ -334,3 +334,54 @@ logs/
 
 # Memoria privada do Atlas
 /data/memory/chatgpt/
+
+# ============================================================
+# ATLAS HARNESS - PRE INCUBACAO
+# ============================================================
+
+# Node.js
+node_modules/
+.npm/
+
+# Atlas Harness local runtime
+.agent-harness/
+
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
+
+# Database runtime
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+*.local.yaml
+*.local.yml
+
+# Private Atlas runtime
+/memory/**/memories.jsonl
+/knowledge/local/
+/knowledge/private/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Dependency lockfiles
+!package-lock.json
+!uv.lock
+
+
+# ATLAS SOURCE RUNTIME EXCEPTION
+# Runtime abaixo de src e codigo-fonte, nao estado local.
+!/src/atlas/models/runtime/
+!/src/atlas/models/runtime/*.py

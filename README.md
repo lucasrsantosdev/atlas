@@ -1548,3 +1548,16 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
 `ATLAS.IA · September 2026 · FOUNDATION`
 
 </div>
+## ATLAS V0 - Desenvolvimento em Simbiose
+
+O Atlas preserva sua Constituicao, identidade e arquitetura
+original, incorporando o Agent Harness desenvolvido pelo Igor
+como uma frente paralela de evolucao tecnologica.
+
+- [Estrategia da V0](docs/ATLAS_V0_SIMBIOSE.md)
+- [Constituicao](docs/constitution/)
+- [Atlas Agent Harness](integrations/atlas-harness/)
+- [Arquitetura do Harness](integrations/atlas-harness/ARCHITECTURE.md)
+
+A integracao entre identidade, memoria, Mosaic e agentes
+sera desenvolvida progressivamente durante a pre-incubacao.

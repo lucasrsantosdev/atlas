@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 820" role="img" aria-labelledby="title desc">
+  <title id="title">Como funciona o loop do Atlas Agent Harness</title>
+  <desc id="desc">Pedido e sessão alimentam o runtime e o modelo Ollama. Chamadas de ferramenta passam por dispatcher, política e executor; o resultado volta ao loop. A resposta final segue para verificação opcional e usuário.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#27384b" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#129d91" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <pattern id="specks" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="3" cy="6" r=".8" fill="#d8d5cb"/><circle cx="18" cy="20" r=".65" fill="#dedbd2"/></pattern>
+    <style>
+      .paper{fill:#fffdf7}.specks{fill:url(#specks);opacity:.48}.title{font:700 31px 'Segoe Print','Comic Sans MS',cursive;letter-spacing:1.5px;fill:#20334a}.subtitle{font:16px 'Segoe Print','Comic Sans MS',cursive;fill:#66758a}.label{font:700 17px 'Segoe Print','Comic Sans MS',cursive;fill:#25394e}.copy{font:13px 'Segoe Print','Comic Sans MS',cursive;fill:#68788a}.tiny{font:12px 'Segoe Print','Comic Sans MS',cursive;fill:#65758a}.number{font:700 13px 'Segoe Print','Comic Sans MS',cursive;fill:#fff}.edge{fill:none;stroke:#29394b;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#arrow)}.edge-dash{fill:none;stroke:#8090a0;stroke-width:2;stroke-dasharray:6 7;stroke-linecap:round;marker-end:url(#arrow)}.edge-teal{fill:none;stroke:#149d91;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#arrowTeal)}.node{stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.blue{fill:#fffefa;stroke:#317aa1}.teal{fill:#fbfffc;stroke:#49a483}.navy{fill:#fffefa;stroke:#243a55}.gold{fill:#fffdf6;stroke:#dc9a55}.pill{fill:#eef6f3;stroke:#cae2d8;stroke-width:1.4}.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 7.2s ease-in-out infinite}.s1{animation-delay:0s}.s2{animation-delay:.8s}.s3{animation-delay:1.6s}.s4{animation-delay:2.4s}.s5{animation-delay:3.2s}.s6{animation-delay:4s}.s7{animation-delay:4.8s}.traveler{fill:#12b6a8;filter:drop-shadow(0 0 5px #12b6a880)}.traveler-two{fill:#ee9861;filter:drop-shadow(0 0 4px #ee986188)}@keyframes pulse{0%,8%,100%{opacity:.28;transform:scale(.86)}4%{opacity:1;transform:scale(1.25)}}
+    </style>
+  </defs>
+  <rect class="paper" width="1180" height="820" rx="22"/><rect class="specks" width="1180" height="820" rx="22"/>
+  <text class="title" x="590" y="48" text-anchor="middle">DO PEDIDO À AÇÃO — E DE VOLTA</text>
+  <text class="subtitle" x="590" y="77" text-anchor="middle">um loop pequeno; o harness controla ferramentas, estado e limites</text>
+
+  <!-- Prompt, durable state, runtime and local model. -->
+  <g class="pulse s1">
+    <path class="node blue" d="M47 125 Q49 116 59 118 L242 119 Q255 120 255 132 L254 224 Q253 236 241 235 L58 236 Q45 235 46 223 Z"/>
+    <circle cx="65" cy="137" r="13" fill="#317aa1"/><text class="number" x="65" y="142" text-anchor="middle">1</text>
+    <text class="label" x="151" y="163" text-anchor="middle">Pedido + objetivo</text><text class="copy" x="151" y="190" text-anchor="middle">o que fazer e como saber</text><text class="copy" x="151" y="210" text-anchor="middle">que terminou</text>
+  </g>
+  <g class="pulse s2">
+    <path class="node teal" d="M333 126 Q336 117 348 119 L555 118 Q568 120 568 132 L567 222 Q567 235 555 235 L347 236 Q333 235 333 222 Z"/>
+    <circle cx="353" cy="137" r="13" fill="#3d9b7a"/><text class="number" x="353" y="142" text-anchor="middle">2</text>
+    <text class="label" x="450" y="162" text-anchor="middle">Sessão + workspace</text><text class="copy" x="450" y="189" text-anchor="middle">histórico, projeto e checkpoint</text><text class="copy" x="450" y="210" text-anchor="middle">persistidos pelo Atlas</text>
+  </g>
+  <g class="pulse s3">
+    <path class="node navy" d="M645 126 Q648 116 660 119 L865 118 Q878 120 878 132 L878 222 Q877 235 864 235 L659 236 Q644 235 644 222 Z"/>
+    <circle cx="664" cy="137" r="13" fill="#243a55"/><text class="number" x="664" y="142" text-anchor="middle">3</text>
+    <text class="label" x="761" y="161" text-anchor="middle">runAgent</text><text class="copy" x="761" y="188" text-anchor="middle">system + histórico + schemas</text><text class="copy" x="761" y="209" text-anchor="middle">compactação antes da chamada</text>
+  </g>
+  <g class="pulse s4">
+    <path class="node blue" d="M950 126 Q952 117 965 119 L1137 119 Q1149 120 1149 132 L1149 222 Q1148 235 1135 235 L964 236 Q950 235 950 222 Z"/>
+    <circle cx="970" cy="137" r="13" fill="#317aa1"/><text class="number" x="970" y="142" text-anchor="middle">4</text>
+    <text class="label" x="1050" y="163" text-anchor="middle">Ollama local</text><text class="copy" x="1050" y="190" text-anchor="middle">texto final ou</text><text class="copy" x="1050" y="210" text-anchor="middle">tool_use</text>
+  </g>
+  <path class="edge" d="M257 177 C282 176 304 176 328 177"/><path class="edge" d="M570 177 C594 177 618 177 640 177"/><path class="edge" d="M880 177 C901 177 925 177 945 177"/>
+  <text class="tiny" x="292" y="160" text-anchor="middle">estado</text><text class="tiny" x="605" y="160" text-anchor="middle">contexto</text><text class="tiny" x="910" y="160" text-anchor="middle">inferência</text>
+
+  <!-- Tool-use lane: model output passes through the dispatcher, gate, executor and result. -->
+  <path class="edge" d="M1050 238 C1050 272 1050 289 1050 318"/><text class="tiny" x="1062" y="284">tool_use</text>
+  <g class="pulse s5">
+    <path class="node gold" d="M916 328 Q918 319 930 320 L1139 320 Q1150 322 1150 334 L1149 426 Q1148 438 1137 438 L929 438 Q916 437 916 425 Z"/>
+    <circle cx="936" cy="340" r="13" fill="#cf8b48"/><text class="number" x="936" y="345" text-anchor="middle">5</text>
+    <text class="label" x="1034" y="365" text-anchor="middle">Dispatcher + schema</text><text class="copy" x="1034" y="392" text-anchor="middle">confere nome e argumentos</text><text class="copy" x="1034" y="412" text-anchor="middle">ferramenta registrada?</text>
+  </g>
+  <g class="pulse s6">
+    <path class="node teal" d="M622 328 Q624 319 636 320 L845 320 Q857 322 857 334 L857 425 Q856 438 844 438 L635 438 Q622 437 622 425 Z"/>
+    <circle cx="642" cy="340" r="13" fill="#3d9b7a"/><text class="number" x="642" y="345" text-anchor="middle">6</text>
+    <text class="label" x="740" y="365" text-anchor="middle">Política + aprovação</text><text class="copy" x="740" y="392" text-anchor="middle">domínio, guard rails</text><text class="copy" x="740" y="412" text-anchor="middle">e escolha da pessoa</text>
+  </g>
+  <g class="pulse s7">
+    <path class="node blue" d="M327 328 Q329 319 341 320 L550 320 Q562 322 562 334 L562 425 Q561 438 549 438 L340 438 Q327 437 327 425 Z"/>
+    <circle cx="347" cy="340" r="13" fill="#317aa1"/><text class="number" x="347" y="345" text-anchor="middle">7</text>
+    <text class="label" x="445" y="365" text-anchor="middle">Executor da ferramenta</text><text class="copy" x="445" y="392" text-anchor="middle">arquivos · shell · web</text><text class="copy" x="445" y="412" text-anchor="middle">ou browser</text>
+  </g>
+  <path class="node teal" d="M47 328 Q49 319 61 320 L255 320 Q267 322 267 334 L266 425 Q265 438 253 438 L60 438 Q47 437 47 425 Z"/>
+  <text class="label" x="157" y="366" text-anchor="middle">tool_result</text><text class="copy" x="157" y="392" text-anchor="middle">resultado ou erro</text><text class="copy" x="157" y="412" text-anchor="middle">volta ao histórico</text>
+  <path class="edge" d="M914 379 C895 379 878 379 862 379"/><path class="edge" d="M620 379 C601 379 582 379 568 379"/><path class="edge" d="M325 379 C306 379 286 379 272 379"/>
+  <path class="edge-teal" d="M154 440 C154 486 201 496 270 496 L744 496 C795 496 794 456 794 438 L794 243"/>
+  <rect class="pill" x="319" y="476" width="350" height="34" rx="16"/><text class="tiny" x="494" y="498" text-anchor="middle">evidência registrada → próxima inferência</text>
+  <circle class="traveler" r="7"><animateMotion dur="5.4s" repeatCount="indefinite" path="M1050 254 L1050 319 L916 379 L622 379 L327 379 L157 379 L157 440 C157 486 201 496 270 496 L744 496 C795 496 794 456 794 438 L794 243"/></circle>
+
+  <!-- Final response and optional verifier. -->
+  <path class="edge" d="M1100 239 C1157 286 1150 451 1098 529"/><text class="tiny" x="1128" y="478" text-anchor="middle">texto final</text>
+  <path class="node blue" d="M902 544 Q904 535 916 536 L1139 536 Q1151 538 1151 550 L1150 626 Q1149 639 1137 639 L915 639 Q902 638 902 626 Z"/>
+  <text class="label" x="1027" y="575" text-anchor="middle">Finalizar / pausar</text><text class="copy" x="1027" y="602" text-anchor="middle">salva status e orçamento</text><text class="copy" x="1027" y="621" text-anchor="middle">sem alegar evidência ausente</text>
+  <path class="node gold" d="M615 544 Q617 535 629 536 L842 536 Q854 538 854 550 L853 626 Q852 639 840 639 L628 639 Q615 638 615 626 Z"/>
+  <text class="label" x="734" y="575" text-anchor="middle">Verificador opcional</text><text class="copy" x="734" y="602" text-anchor="middle">só roda quando configurado</text><text class="copy" x="734" y="621" text-anchor="middle">não é universal na UI atual</text>
+  <path class="node teal" d="M327 544 Q329 535 341 536 L550 536 Q562 538 562 550 L561 626 Q560 639 548 639 L340 639 Q327 638 327 626 Z"/>
+  <text class="label" x="445" y="575" text-anchor="middle">Resposta ao usuário</text><text class="copy" x="445" y="602" text-anchor="middle">evidência, resultado</text><text class="copy" x="445" y="621" text-anchor="middle">ou motivo da pausa</text>
+  <path class="edge" d="M900 587 C885 587 870 587 859 587"/><path class="edge" d="M613 587 C596 587 580 587 566 587"/>
+
+  <!-- Context management and isolated phases. -->
+  <path class="edge-dash" d="M450 238 C450 258 450 278 450 314"/><path class="edge-dash" d="M763 238 C763 254 790 270 816 293"/>
+  <path class="node teal" d="M48 699 Q50 691 61 692 L548 692 Q559 693 559 705 L559 778 Q558 789 547 789 L60 789 Q48 788 48 777 Z"/>
+  <text class="label" x="303" y="722" text-anchor="middle">Compactação estrutural</text><text class="copy" x="303" y="747" text-anchor="middle">reduz a cópia enviada; histórico completo continua persistido</text><text class="copy" x="303" y="768" text-anchor="middle">preserva instruções e pares recentes de tool_use/tool_result</text>
+  <path class="node blue" d="M622 699 Q624 691 636 692 L1138 692 Q1150 693 1150 705 L1149 778 Q1148 789 1137 789 L635 789 Q622 788 622 777 Z"/>
+  <text class="label" x="885" y="722" text-anchor="middle">run_phase · worker com contexto novo</text><text class="copy" x="885" y="747" text-anchor="middle">brief curto → até 1 retry → nota de até 5 linhas</text><text class="copy" x="885" y="768" text-anchor="middle">usa ferramentas e orçamento compartilhado da tarefa</text>
+  <circle class="traveler-two" r="5"><animateMotion dur="4.6s" repeatCount="indefinite" path="M450 245 C450 258 450 278 450 314"/></circle>
+</svg>
