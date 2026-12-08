@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_DB: atlas
+      POSTGRES_PASSWORD: ${ATLAS_DB_PASSWORD:?set database password}
+    volumes: [postgres090:/var/lib/postgresql/data]
+    networks: [private]
+  grafana:
+    image: grafana/grafana:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?set Grafana password}
+    volumes:
+      - grafana090:/var/lib/grafana
+      - ./deploy/090/datasource.yml:/etc/grafana/provisioning/datasources/atlas.yml:ro
+    ports: ['127.0.0.1:3000:3000']
+    networks: [private]
+  api:
+    environment:
+      ATLAS_POSTGRES_DSN: ${ATLAS_POSTGRES_DSN:?set PostgreSQL DSN}
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1.4
+    command: ['start','--hostname=${ATLAS_IDP_HOSTNAME:-https://localhost:8443}','--https-certificate-file=/tls/cert.pem','--https-certificate-key-file=/tls/key.pem']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:?set admin user}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?set admin password}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/atlas
+      KC_DB_USERNAME: atlas
+      KC_DB_PASSWORD: ${ATLAS_DB_PASSWORD}
+    volumes: ['./deploy/090/tls:/tls:ro']
+    ports: ['127.0.0.1:8443:8443']
+    networks: [private]
+volumes:
+  postgres090:
+  grafana090:

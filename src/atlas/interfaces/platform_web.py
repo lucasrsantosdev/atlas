@@ -18,13 +18,19 @@ class NewUser(Login):
     domains: list[str]
     roles: list[str]
 
-def create_app(engine=None,core=None,store=None):
+def create_app(engine=None,core=None,store=None,oidc=None):
+    if store is None and os.getenv("ATLAS_POSTGRES_DSN"):
+        from atlas.security.postgres090 import PostgresAccounts
+        store=PostgresAccounts(os.environ["ATLAS_POSTGRES_DSN"])
     store=store or Accounts(os.getenv('ATLAS_ACCOUNT_DB','data/platform080/accounts.db'))
     def resolve(token):
-        t,u,d,r=store.resolve(token)
+        if oidc is not None and token.count(".")==2:
+            t,u,d,r=oidc(token)
+        else:
+            t,u,d,r=store.resolve(token)
         return UserPrincipal(t,d,r,u)
     app=create_legacy(engine,core,accounts={},resolver=resolve)
-    app.title='Atlas Enterprise Platform';app.version='0.8.0'
+    app.title='Atlas Enterprise Platform';app.version='0.9.0'
     metrics=Counter();lock=Lock(); attempts={}
     def identity(auth,admin=False):
         try:

@@ -12,3 +12,6 @@
 ## 0.8.0 Candidate
 - Contas locais persistentes, sessões revogáveis, administração por tenant, auditoria e métricas.
 - Preserva API e motor anteriores; homologação externa pendente.
+
+## 0.9.0 Candidate
+- Adaptador PostgreSQL de contas, resolver OIDC, primitivas de resiliência e auditoria, overlay de infraestrutura e testes. Homologação pendente.
