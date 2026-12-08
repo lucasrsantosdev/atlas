@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Agent } from 'undici';
 
 function plainText(value) {
   if (typeof value === 'string') return value;
@@ -152,9 +153,10 @@ async function readOllamaChatStream(response, { onStream, requestStartedAt, head
 }
 
 export class OllamaChatClient {
-  constructor({ baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434', fetchImpl = fetch } = {}) {
+  constructor({ baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434', fetchImpl = fetch, dispatcher } = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.fetchImpl = fetchImpl;
+    this.dispatcher = dispatcher ?? (fetchImpl === fetch ? new Agent({ headersTimeout: 0, bodyTimeout: 0 }) : undefined);
   }
 
   async getModelContextLimit(model, signal) {
@@ -203,7 +205,7 @@ export class OllamaChatClient {
       type: 'function',
       function: { name: tool.name, description: tool.description || '', parameters: tool.input_schema || { type: 'object', properties: {} } },
     }));
-    const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, {
+    const requestOptions = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -214,7 +216,9 @@ export class OllamaChatClient {
         stream,
       }),
       signal,
-    });
+    };
+    if (this.dispatcher) requestOptions.dispatcher = this.dispatcher;
+    const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, requestOptions);
     const headersAt = Date.now();
     if (!response.ok) {
       const body = (await response.text()).slice(0, 4000);
