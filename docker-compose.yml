@@ -5,13 +5,17 @@ services:
       OLLAMA_URL: http://ollama:11434
       ATLAS_QDRANT: http://qdrant:6333
       ATLAS_OCR: '1'
-      ATLAS_ACCOUNTS: ${ATLAS_ACCOUNTS:?Configure server-side tokens}
       ATLAS_RERANKER_PATH: ${ATLAS_RERANKER_PATH:-}
       HF_HUB_OFFLINE: '1'
       TRANSFORMERS_OFFLINE: '1'
     ports: ['127.0.0.1:8000:8000']
     volumes: ['atlas-data:/app/data','./models:/models:ro']
     networks: [private]
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    volumes: ["./config/prometheus080.yml:/etc/prometheus/prometheus.yml:ro", "prometheus-data:/prometheus"]
+    networks: [private]
+    ports: ["127.0.0.1:9090:9090"]
   ollama:
     image: ollama/ollama:latest
     volumes: ['ollama-models:/root/.ollama']
@@ -24,6 +28,7 @@ networks:
   private:
     internal: true
 volumes:
+  prometheus-data:
   atlas-data:
   ollama-models:
   qdrant-data:

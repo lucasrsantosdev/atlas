@@ -8,3 +8,7 @@
 ## 0.7.0 candidate
 
 - Scoped document catalog, optional Qdrant, domain routing and profiles, PDF OCR adapter, multi-domain API/UI. See QUALITY_GATES_070.md.
+
+## 0.8.0 Candidate
+- Contas locais persistentes, sessões revogáveis, administração por tenant, auditoria e métricas.
+- Preserva API e motor anteriores; homologação externa pendente.

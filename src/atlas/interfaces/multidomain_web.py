@@ -18,7 +18,7 @@ class Question(BaseModel):
     domain: str='auto'
     question: str=Field(min_length=1,max_length=8000)
 
-def create_app(engine=None,core=None,accounts=None):
+def create_app(engine=None,core=None,accounts=None, resolver=None):
     app=FastAPI(title='Atlas Multi-Domain',version='0.7.0')
     accounts=accounts if accounts is not None else json.loads(os.getenv('ATLAS_ACCOUNTS','{}'))
     if engine is None:
@@ -27,6 +27,9 @@ def create_app(engine=None,core=None,accounts=None):
         engine=MultiDomainKnowledge('data/enterprise070/knowledge.db',OllamaEmbeddings(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')),reranker,vectors,os.getenv('ATLAS_OCR')=='1')
     def principal(auth):
         if auth and auth.startswith('Bearer '):
+            if resolver is not None:
+                try: return resolver(auth[7:])
+                except PermissionError: raise HTTPException(401,'Unauthorized')
             for token,r in accounts.items():
                 if token and secrets.compare_digest(token,auth[7:]) and r.get('user') and r.get('tenant'):
                     return UserPrincipal(r['tenant'],frozenset(r['domains']),frozenset(r['roles']),r['user'])
