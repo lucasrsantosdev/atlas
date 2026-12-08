@@ -507,6 +507,8 @@ function openSettings() {
   $('#setting-output').value = s.maxTokens;
   $('#setting-temperature').value = s.temperature;
   $('#setting-internet').checked = s.internetAccess !== false;
+  $('#setting-terminal-media-only').checked = s.terminalMediaOnly === true;
+  $('#setting-resend-thinking').checked = s.resendThinking !== false;
   $('#settings-error').textContent = '';
   $('#settings-modal-backdrop').classList.remove('hidden');
 }
@@ -520,6 +522,8 @@ async function saveSettings() {
     maxTokens: $('#setting-output').value,
     temperature: $('#setting-temperature').value,
     internetAccess: $('#setting-internet').checked,
+    terminalMediaOnly: $('#setting-terminal-media-only').checked,
+    resendThinking: $('#setting-resend-thinking').checked,
   };
   try {
     const data = await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });

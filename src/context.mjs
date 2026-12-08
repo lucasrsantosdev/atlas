@@ -10,11 +10,25 @@ export function fitToolResult(value, limit = MAX_TOOL_RESULT_CHARS) {
 }
 
 export function estimateMessageChars(messages) {
-  return JSON.stringify(messages).length;
+  return JSON.stringify(messages, (key, value) => {
+    if (value?.type === 'atlas_image_ref') return { type: value.type, path: value.path, media_type: value.media_type, estimated_tokens: value.estimated_tokens };
+    if (value?.type === 'image' && value.source?.data) return { type: 'image', media_type: value.source.media_type };
+    return value;
+  }).length;
 }
 
 export function estimateInputTokens(messages, charsPerToken = 4) {
-  return Math.ceil(estimateMessageChars(messages) / charsPerToken);
+  let imageTokens = 0;
+  const visit = value => {
+    if (!value || typeof value !== 'object') return;
+    if (value.type === 'atlas_image_ref' || (value.type === 'image' && value.source?.data)) {
+      imageTokens += Number.isSafeInteger(value.estimated_tokens) && value.estimated_tokens > 0 ? value.estimated_tokens : 1024;
+      return;
+    }
+    for (const child of Array.isArray(value) ? value : Object.values(value)) visit(child);
+  };
+  visit(messages);
+  return Math.ceil(estimateMessageChars(messages) / charsPerToken) + imageTokens;
 }
 
 function resultSummary(message, assistantMessage) {

@@ -107,6 +107,8 @@
         <label class="field-label">Máximo de saída<input id="setting-output" type="number" min="128" max="32000" step="128"></label>
         <label class="field-label full-width">Temperatura<input id="setting-temperature" type="number" min="0" max="2" step="0.1"></label>
         <label class="toggle-field full-width"><input id="setting-internet" type="checkbox"><span><strong>Permitir acesso à internet</strong><small>Desative para remover pesquisa web e bloquear navegação externa. O Ollama deve estar neste computador; tarefas em andamento serão paradas.</small></span></label>
+        <label class="toggle-field full-width"><input id="setting-terminal-media-only" type="checkbox"><span><strong>Usar somente Terminal e Visualizar imagem no Agente</strong><small>Substitui as ferramentas normais por duas ferramentas compactas: run_command (Bash ou PowerShell) e view_image. Desativa fases. Se a internet estiver desativada, o terminal também fica bloqueado.</small></span></label>
+        <label class="toggle-field full-width"><input id="setting-resend-thinking" type="checkbox"><span><strong>Reenviar blocos thinking entre inferências</strong><small>Desmarque para retirar blocos thinking do contexto enviado nas próximas chamadas. O histórico salvo permanece intacto. Ativado por padrão.</small></span></label>
       </div>
       <p class="settings-note">A janela-alvo orienta o orçamento do Atlas; ela não altera a janela do Ollama. Configure o contexto no Ollama (ou em OLLAMA_CONTEXT_LENGTH) e confira o contexto carregado com <code>ollama ps</code>. O Atlas limita a saída para reservar espaço de entrada. O limite de ciclos por tarefa pode ser ajustado na barra de conversa; o padrão é 25.</p>
       <div class="modal-error" id="settings-error"></div>

@@ -111,7 +111,7 @@ Iniciar domínio web:
 
 ## 9. Estado e evidência desta entrega
 
-O código contém compactação local determinística, comparação estimada de tokens/custos, pesquisa DuckDuckGo sem serviço auxiliar, leitura HTTP, automação Playwright e respostas incrementais na interface web. Na implementação anterior do streaming, `npm test` passou com 16 testes, sem falhas, e um smoke local com Ollama simulado confirmou o ciclo e a retomada SSE. Nesta atualização de orçamento de contexto e continuação, passaram `node --check` nos módulos/arquivos JavaScript alterados e `git diff --check`; a suíte automatizada e uma nova inferência local ainda precisam ser executadas para validar este comportamento atualizado.
+O código contém compactação local determinística, comparação estimada de tokens/custos, pesquisa DuckDuckGo sem serviço auxiliar, leitura HTTP, automação Playwright e respostas incrementais na interface web. Na implementação anterior do streaming, `npm test` passou com 16 testes, sem falhas, e um smoke local com Ollama simulado confirmou o ciclo e a retomada SSE. Nas atualizações de orçamento de contexto/continuação e preferências de ferramentas, passaram `node --check` nos arquivos JavaScript alterados e `git diff --check`. A suíte automatizada e uma inferência com modelo de visão ainda precisam ser executadas para validar as mudanças mais recentes; não foi feita inferência real nesta etapa.
 
 Próximos gates: repetir uma tarefa curta de código pela interface web com o modelo local; testar pesquisa e abertura de página reais; abrir uma página solicitada e confirmar que click/fill exigem aprovação; criar um histórico longo e conferir preservação de instruções, pares recentes e a separação entre o histórico canônico e o prompt enviado.
 
@@ -138,6 +138,14 @@ Os eventos visíveis refletem ações verificáveis do harness: inferência inic
 - `GET /api/tasks/:id/events`: eventos SSE; `POST .../approval` responde a uma aprovação; `POST .../cancel` cancela.
 
 O servidor faz bind somente em loopback por padrão, valida o `Origin` contra os hosts/porta locais e limita o tamanho do corpo JSON. O modo Chat não ganha acesso ao workspace por selecionar um projeto. A pesquisa continua enviando consultas ao DuckDuckGo e o conteúdo remoto é tratado como dado não confiável.
+
+### Preferências opcionais do ciclo
+
+`settings.terminalMediaOnly` é falso por padrão. Quando ativado, vale apenas para novas tarefas no modo Agente e cria um registry reduzido com `run_command` e `view_image`; substitui as ferramentas de domínio escolhidas e desativa `run_phase`. O schema do terminal explica o shell concreto (Bash ou PowerShell), o workspace, o diretório atual e a necessidade de aprovação. A execução continua no executor existente, com a validação de workspace e a política de aprovação atuais. Se a internet estiver desativada, o terminal não é registrado porque comandos arbitrários poderiam acessar a rede; nesse caso o registry reduzido contém somente `view_image`.
+
+`view_image` aceita PNG, JPEG e WebP de até 5 MiB dentro do workspace; também permite `.agent-harness/screenshots`, mantendo a checagem de realpath para impedir que symlinks escapem da pasta. O resultado canônico guarda apenas caminho relativo, MIME e um identificador. Antes da inferência seguinte, o harness reabre o arquivo e materializa um bloco de imagem Base64 aceito pelo endpoint Ollama Messages. Após uma resposta completa, o checkpoint marca a referência como enviada e as inferências seguintes recebem uma nota curta em vez de reenviar os bytes; se a resposta foi truncada, a imagem continua disponível para a continuação. O modelo pode chamar `view_image` de novo quando precisar rever os pixels. A chamada de imagem tem estimativa fixa de 1.024 tokens, aproximada e independente da resolução; não há redimensionamento automático. Exige modelo com visão. O Ollama documenta suporte a imagens Base64 e conteúdo `image` em mensagens/ferramentas, mas não a URLs de imagem no endpoint compatível. [API compatível com Anthropic do Ollama](https://docs.ollama.com/api/anthropic-compatibility) · [Capacidade de visão](https://docs.ollama.com/capabilities/vision)
+
+`settings.resendThinking` é verdadeiro por padrão. Quando falso, `runAgent` remove blocos `thinking` e `redacted_thinking` somente da projeção do histórico enviada na próxima chamada; o histórico/checkpoint original não é alterado. A opção é encaminhada também a workers quando fases estão habilitadas. A interface continua sem exibir pensamento privado.
 
 ### Controle de internet
 

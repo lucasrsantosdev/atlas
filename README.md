@@ -94,6 +94,14 @@ Em **Configurações → Permitir acesso à internet**, desmarque a opção para
 
 Isso limita as ferramentas do Atlas. Não configura o firewall do Windows nem restringe outros programas. O modo offline vale para Chat e Agente da interface web; o CLI mantém sua configuração própria.
 
+### Opções de ferramentas do Agente
+
+Em **Configurações**, o **modo enxuto** é opcional e vem desativado para manter o ciclo padrão. Quando ligado, substitui as ferramentas do domínio selecionado por apenas `run_command` (terminal Bash no Linux/macOS ou PowerShell no Windows) e `view_image`. O modelo pode editar e verificar arquivos pelo terminal; `run_phase` não é oferecida nesse modo. Se o acesso à internet estiver desativado, a proteção existente também remove o terminal, deixando apenas a visualização de imagens.
+
+`view_image` lê uma imagem local PNG, JPEG ou WebP dentro do workspace (também aceita capturas do Atlas em `.agent-harness/screenshots`) e a envia uma única vez como entrada visual na inferência seguinte. O arquivo não é copiado em base64 para o histórico da sessão. O limite é 5 MiB; imagens maiores precisam ser reduzidas pelo usuário. A estimativa de contexto reserva 1.024 tokens por imagem, como aproximação; a quantidade efetiva depende do modelo. É necessário selecionar um modelo com visão; modelos somente de texto não conseguem analisar pixels. O formato de imagem Base64 no endpoint Messages do Ollama é documentado [aqui](https://docs.ollama.com/api/anthropic-compatibility#endpoints).
+
+A opção **Reenviar blocos thinking entre inferências** vem ativada para preservar o comportamento atual. Ao desativá-la, o Atlas remove blocos `thinking`/`redacted_thinking` apenas da cópia enviada ao modelo; o checkpoint canônico permanece intacto. Essa opção não expõe nem mostra cadeia de pensamento na interface.
+
 ## Projetos e dados locais
 
 Adicione uma pasta para usar como workspace. As conversas desse projeto ficam em `.agent-harness/sessions` dentro da pasta. Conversas **Sem projeto** usam um workspace próprio em `%LOCALAPPDATA%\AtlasAgentHarness\workspaces\sem-projeto`.

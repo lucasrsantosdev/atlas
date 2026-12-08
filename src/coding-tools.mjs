@@ -16,11 +16,15 @@ export function resolveWorkspacePath(workspace, requestedPath) {
   return target;
 }
 
-async function resolveSafeWorkspacePath(workspace, requestedPath) {
+export async function resolveSafeWorkspacePath(workspace, requestedPath, { allowScreenshotPath = false } = {}) {
   const lexicalTarget = resolveWorkspacePath(workspace, requestedPath);
   const relativeTarget = relative(resolve(workspace), lexicalTarget);
   const segments = relativeTarget.split(/[\\/]+/).filter(Boolean);
-  const blocked = segments.find(segment => ['.git', 'node_modules', '.agent-harness'].includes(segment.toLowerCase()) || /^\.env(?:\.|$)/i.test(segment));
+  const screenshotPath = allowScreenshotPath
+    && segments[0]?.toLowerCase() === '.agent-harness'
+    && segments[1]?.toLowerCase() === 'screenshots';
+  const blocked = segments.find(segment => (['.git', 'node_modules', '.agent-harness'].includes(segment.toLowerCase())
+    && !(segment.toLowerCase() === '.agent-harness' && screenshotPath)) || /^\.env(?:\.|$)/i.test(segment));
   if (blocked) throw new Error(`Access to protected workspace path is blocked: ${blocked}`);
   const realRoot = await realpath(workspace);
   let probe = lexicalTarget;

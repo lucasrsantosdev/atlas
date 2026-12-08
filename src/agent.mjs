@@ -1,5 +1,6 @@
 import { compactMessages, estimateInputTokens, fitToolResult } from './context.mjs';
 import { validateInputSchema } from './tool-registry.mjs';
+import { materializeImageReference } from './media-tools.mjs';
 
 export const DEFAULT_SYSTEM = `You are a local task agent. The registered tools define the domain and the actions you can actually perform.
 Use those tools when the user's request requires changing a workspace, searching the web, or operating a browser. A code block or a promise in chat does not count as performing an action.
@@ -22,6 +23,7 @@ const PHASE_TOOL = {
 function blocksOf(response) { return Array.isArray(response?.content) ? response.content : []; }
 function toolBlocks(response) { return blocksOf(response).filter(block => block?.type === 'tool_use'); }
 function visibleText(response) { return blocksOf(response).filter(block => block?.type === 'text').map(block => block.text || '').join('\n').trim(); }
+function isThinkingBlock(block) { return block?.type === 'thinking' || block?.type === 'redacted_thinking'; }
 function toResultContent(result) {
   if (typeof result?.content === 'string') return result.content;
   if (Array.isArray(result?.content)) return result.content;
@@ -94,7 +96,7 @@ function contextOverflow(error) {
   return /context(?:\s+length|\s+window)?|num_ctx|prompt\s+(?:is\s+)?too\s+long|input\s+length|maximum\s+context|too many tokens/i.test(message);
 }
 
-function promptHistoryView(history) {
+function promptHistoryView(history, { resendThinking = true } = {}) {
   const latestContinuation = history.findLastIndex(message => message.atlasContinuation && message.role === 'assistant');
   const latestContinuationNote = history.findLastIndex(message => message.atlasContinuation && message.role === 'user');
   const projected = history.filter((message, index) => {
@@ -103,6 +105,13 @@ function promptHistoryView(history) {
     return true;
   }).map(message => {
     const { atlasContinuation, ...plain } = message;
+    if (!resendThinking && Array.isArray(plain.content)) {
+      plain.content = plain.content.filter(block => !isThinkingBlock(block)).map(block => {
+        if (block?.type !== 'tool_result' || !Array.isArray(block.content)) return block;
+        return { ...block, content: block.content.filter(item => !isThinkingBlock(item)) };
+      });
+      if (plain.role === 'assistant' && plain.content.length === 0) return null;
+    }
     if (atlasContinuation && plain.role === 'assistant') {
       const text = history.filter(item => item.atlasContinuation && item.role === 'assistant')
         .map(item => visibleText({ content: item.content })).filter(Boolean).join('\n');
@@ -110,8 +119,49 @@ function promptHistoryView(history) {
       plain.content = [{ type: 'text', text: text.length > tail.length ? `[Parte inicial omitida; continue a partir deste trecho final.]\n${tail}` : tail }];
     }
     return plain;
-  });
+  }).filter(Boolean);
   return projected;
+}
+
+async function materializeImageReferences(messages, workspace) {
+  const imageReferenceIds = [];
+  const projected = [];
+  for (const message of messages) {
+    if (message.role !== 'user' || !Array.isArray(message.content)) { projected.push(message); continue; }
+    const content = [];
+    for (const block of message.content) {
+      if (block?.type !== 'tool_result' || !Array.isArray(block.content)) { content.push(block); continue; }
+      const resultContent = [];
+      for (const item of block.content) {
+        if (item?.type !== 'atlas_image_ref') { resultContent.push(item); continue; }
+        if (item.sent) {
+          resultContent.push({ type: 'text', text: `This image was already supplied once (${item.path}). Use view_image again if you need to inspect its pixels again.` });
+          continue;
+        }
+        try {
+          resultContent.push(await materializeImageReference(item, workspace));
+          imageReferenceIds.push(item.id);
+        } catch (error) {
+          resultContent.push({ type: 'text', text: `Image unavailable: ${error instanceof Error ? error.message : String(error)}` });
+        }
+      }
+      content.push({ ...block, content: resultContent });
+    }
+    projected.push({ ...message, content });
+  }
+  return { messages: projected, imageReferenceIds };
+}
+
+function markImageReferencesSent(history, ids) {
+  if (!ids.length) return;
+  const pending = new Set(ids);
+  for (const message of history) {
+    if (message.role !== 'user' || !Array.isArray(message.content)) continue;
+    for (const result of message.content) {
+      if (result?.type !== 'tool_result' || !Array.isArray(result.content)) continue;
+      for (const item of result.content) if (item?.type === 'atlas_image_ref' && pending.has(item.id)) item.sent = true;
+    }
+  }
 }
 
 function saveTruncatedResponse(history, text, response) {
@@ -127,7 +177,7 @@ function saveTruncatedResponse(history, text, response) {
   if (previousNote && !text) history[history.length - 1].content += ' A resposta anterior também foi truncada sem texto visível.';
 }
 
-async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
+async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, resendThinking, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
   const startedAt = Date.now();
   onEvent('tool_started', { tool: call.name, toolUseId: call.id });
   let contentText = '';
@@ -181,7 +231,7 @@ async function executeToolCall({ call, client, model, registry, io, budget, limi
           system: `${system}\n\nYou are a phase worker. Complete only the supplied phase and return a concise note with evidence. This phase has a strict step budget; if you cannot complete it, state the blocker instead of guessing.`,
           io, budget, limits: { ...limits, maxSteps: phaseStepLimit, maxTotalTokens: phaseTokenLimit }, approvalMode,
           numCtx, compactAtTokens, costRates, maxTokens, temperature,
-          enablePhases: false, phaseDepth: phaseDepth + 1, streamResponses, onEvent, onCheckpoint: phaseCheckpoint, signal,
+          enablePhases: false, phaseDepth: phaseDepth + 1, streamResponses, resendThinking, onEvent, onCheckpoint: phaseCheckpoint, signal,
         });
         const usedSteps = budget.steps - phaseStepStart;
         const usedTokens = budget.tokens - phaseTokenStart;
@@ -201,10 +251,14 @@ async function executeToolCall({ call, client, model, registry, io, budget, limi
       onEvent('phase_finished', { status: isError ? 'incomplete' : phase?.status || 'failed', attempts: attemptsUsed, stepsUsed: totalPhaseSteps, tokensUsed: totalPhaseTokens });
     } else {
       const result = await registry.execute(call.name, input, { workspace: io.workspace, model, signal });
-      const fitted = fitToolResult(toResultContent(result));
-      contentText = fitted.content;
+      const rawContent = toResultContent(result);
+      if (Array.isArray(rawContent) && rawContent.some(block => block?.type === 'atlas_image_ref')) contentText = rawContent;
+      else {
+        const fitted = fitToolResult(rawContent);
+        contentText = fitted.content;
+        if (fitted.truncated) onEvent('tool_result_truncated', { tool: call.name, toolUseId: call.id });
+      }
       isError = !!result?.isError;
-      if (fitted.truncated) onEvent('tool_result_truncated', { tool: call.name, toolUseId: call.id });
     }
     onEvent(isError ? 'tool_failed' : 'tool_completed', { tool: call.name, toolUseId: call.id, isError, durationMs: Date.now() - startedAt });
   } catch (error) {
@@ -234,6 +288,7 @@ export async function runAgent({
   enablePhases = true,
   phaseDepth = 0,
   streamResponses = false,
+  resendThinking = true,
   verify,
   onEvent = () => {},
   onCheckpoint = async () => {},
@@ -287,11 +342,13 @@ export async function runAgent({
     const effectiveContextLimit = Math.max(1, Math.min(compactAtTokens, activeContextLimit - outputSafetyTokens - outputReserve));
     const requestPrefix = [{ role: 'system', content: system }];
     const toolsMessage = { role: 'tools', content: toolSchemas };
-    const noCompactionInputEstimate = estimateInputTokens([...requestPrefix, ...history, toolsMessage]);
+    const modelHistory = promptHistoryView(history, { resendThinking });
+    const noCompactionInputEstimate = estimateInputTokens([...requestPrefix, ...modelHistory, toolsMessage]);
     const fixedPromptChars = JSON.stringify([...requestPrefix, toolsMessage]).length;
     const contextCharLimit = Math.max(2_000, effectiveContextLimit * 4 - fixedPromptChars);
-    const compacted = compactMessages(promptHistoryView(history), { maxChars: contextCharLimit });
-    const promptHistory = compacted.messages;
+    const compacted = compactMessages(modelHistory, { maxChars: contextCharLimit });
+    const materialized = await materializeImageReferences(compacted.messages, io.workspace);
+    const promptHistory = materialized.messages;
     if (compacted.compacted) {
       onEvent('context_compacted', { characters: JSON.stringify(promptHistory).length, limit: contextCharLimit });
     }
@@ -341,6 +398,7 @@ export async function runAgent({
           } : undefined,
         });
         flushStreamText();
+        if (response?.stop_reason !== 'max_tokens') markImageReferencesSent(history, materialized.imageReferenceIds);
         requestCompleted = true;
       } catch (error) {
         const details = inferenceErrorDetails(error);
@@ -469,7 +527,7 @@ export async function runAgent({
     const resultMessage = { role: 'user', content: [] };
     history.push(resultMessage);
     for (const call of toolUses) {
-      resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
+      resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, resendThinking, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
       await onCheckpoint({ history, budget, status: 'running' });
     }
   }
