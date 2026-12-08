@@ -1,6 +1,7 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
+import os
 import logging
 import sys
 
@@ -53,8 +54,8 @@ def build_atlas() -> Atlas:
         )
 
     runtime = OllamaRuntime(
-        host=models_config.runtime.host,
-        timeout_seconds=models_config.runtime.timeout_seconds,
+        base_url=os.getenv("OLLAMA_URL", models_config.runtime.host),
+        timeout=models_config.runtime.timeout_seconds,
     )
 
     logger.info(

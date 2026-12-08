@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import unittest
 
@@ -11,7 +11,7 @@ class TestAtlasIdentity(unittest.TestCase):
         identity = load_identity()
 
         self.assertEqual(identity.name, "Atlas")
-        self.assertEqual(identity.version, "0.1.0")
+        self.assertEqual(identity.version, "0.6.0")
         self.assertEqual(
             identity.agent_type,
             "persistent_artificial_agent",

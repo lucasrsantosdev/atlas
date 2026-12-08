@@ -1,0 +1,19 @@
+services:
+  api:
+    build: .
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      ATLAS_ACCOUNTS: ${ATLAS_ACCOUNTS:?Configure server-side tokens}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["atlas-data:/app/data"]
+    networks: [private]
+  ollama:
+    image: ollama/ollama:latest
+    volumes: ["ollama-models:/root/.ollama"]
+    networks: [private]
+networks:
+  private:
+    internal: true
+volumes:
+  atlas-data:
+  ollama-models:

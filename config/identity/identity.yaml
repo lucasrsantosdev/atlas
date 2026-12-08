@@ -1,6 +1,6 @@
 atlas:
   name: Atlas
-  version: "0.1.0"
+  version: "0.6.0"
   type: persistent_artificial_agent
   created_at: "2026-09"
 

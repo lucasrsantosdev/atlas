@@ -1,4 +1,5 @@
 from __future__ import annotations
+from contextlib import closing
 import hashlib, json, math, re, sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,7 @@ class KnowledgeIndex:
     """Local hybrid lexical+semantic index; dependency-free embedding is replaceable."""
     def __init__(self,path:str|Path='data/knowledge/atlas.db'):
         self.path=Path(path); self.path.parent.mkdir(parents=True,exist_ok=True)
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute('CREATE TABLE IF NOT EXISTS chunks(document_id TEXT,chunk_id TEXT PRIMARY KEY,content TEXT,source TEXT,metadata TEXT,embedding TEXT)')
             cols={r[1] for r in c.execute('PRAGMA table_info(chunks)')}
             if 'embedding' not in cols:c.execute('ALTER TABLE chunks ADD COLUMN embedding TEXT')
@@ -30,13 +31,13 @@ class KnowledgeIndex:
             except sqlite3.OperationalError:pass
     def add(self,document_id,chunk_id,content,source,metadata='{}'):
         emb=json.dumps(_embed(content)); meta=metadata if isinstance(metadata,str) else json.dumps(metadata,ensure_ascii=False)
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             c.execute('INSERT OR REPLACE INTO chunks VALUES(?,?,?,?,?,?)',(document_id,chunk_id,content,source,meta,emb))
             try:c.execute('DELETE FROM chunks_fts WHERE chunk_id=?',(chunk_id,));c.execute('INSERT INTO chunks_fts VALUES(?,?)',(chunk_id,content))
             except sqlite3.OperationalError:pass
     def search(self,query,limit=5):
         lexical={}
-        with sqlite3.connect(self.path) as c:
+        with closing(sqlite3.connect(self.path)) as c, c:
             try:
                 for r in c.execute('SELECT chunk_id,bm25(chunks_fts) FROM chunks_fts WHERE chunks_fts MATCH ? LIMIT 50',(query,)): lexical[r[0]]=1/(1+abs(float(r[1])))
             except sqlite3.OperationalError: pass
