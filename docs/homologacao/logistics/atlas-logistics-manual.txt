@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Armazenagem e distribuição. Unidade fictícia LG-98.
+Procedimento demonstrativo: conferência de estoque a cada 7 dias.
+Procedimento complementar: revisão de rotas a cada 21 dias.
+O formulário fictício CE-98 é utilizado para registro de conferência.
+Responsável pelo registro: equipe de documentação da unidade LG-98. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

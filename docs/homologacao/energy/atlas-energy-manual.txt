@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Gestão documental de energia. Unidade fictícia EN-87.
+Procedimento demonstrativo: revisão de cadastro de ativos a cada 12 dias.
+Procedimento complementar: auditoria documental a cada 36 dias.
+O formulário fictício RE-87 é utilizado para registro de revisão.
+Responsável pelo registro: equipe de documentação da unidade EN-87. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

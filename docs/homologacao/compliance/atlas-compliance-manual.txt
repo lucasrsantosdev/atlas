@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Governança e controles. Unidade fictícia CP-37.
+Procedimento demonstrativo: revisão de evidências a cada 18 dias.
+Procedimento complementar: auditoria de cadastro a cada 54 dias.
+O formulário fictício RC-37 é utilizado para registro de revisão.
+Responsável pelo registro: equipe de documentação da unidade CP-37. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

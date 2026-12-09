@@ -1,0 +1,2 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Equipamento fictício ATLAS-CNC-01. Plano demonstrativo de manutenção: inspeção visual a cada 40 horas de operação. Substituição do filtro demonstrativo a cada 500 horas. Registro de manutenção no formulário fictício FM-01. Estes dados não constituem instruções reais de segurança ou manutenção.

@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Controle de varejo. Unidade fictícia LJ-19.
+Procedimento demonstrativo: conferência de estoque a cada 8 dias.
+Procedimento complementar: revisão de catálogo a cada 24 dias.
+O formulário fictício CV-19 é utilizado para registro de conferência.
+Responsável pelo registro: equipe de documentação da unidade LJ-19. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

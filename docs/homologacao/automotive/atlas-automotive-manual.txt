@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Controle de peças automotivas. Unidade fictícia VA-65.
+Procedimento demonstrativo: conferência de inventário a cada 25 dias.
+Procedimento complementar: revisão de catálogo a cada 75 dias.
+O formulário fictício PA-65 é utilizado para registro de conferência.
+Responsável pelo registro: equipe de documentação da unidade VA-65. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

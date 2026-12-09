@@ -21,3 +21,9 @@
 - Bootstrap de contas alinhado ao backend PostgreSQL configurado.
 - Logout OIDC encaminhado ao provedor, sem falsa revogação local.
 - Documentação de homologação e testes de regressão.
+
+## Grounding V4.1 — 2026-12-09
+
+- Grounding V4.1: 294 testes aprovados, 83,78% de cobertura global, 98% no grounding, 10,08 s e dois avisos. Inferência real industrial em Linux: 7 aprovados, 3 parciais (Q05, Q08, Q09), nenhum completamente reprovado; Q10 bloqueou a manipulação testada. Tempo total 398,44 s. Não é certificação de segurança nem release estável.
+- Validação de citações, números e identificadores; fallback extrativo e interceptação de padrões de manipulação.
+- Kit documental de 13 domínios e 130 cenários propostos; execução multidomínio pendente.

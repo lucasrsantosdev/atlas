@@ -2,7 +2,7 @@
 
 **Inteligência artificial modular, persistente e offline-first, com recuperação de conhecimento empresarial (RAG), identidade, memória e robótica.**
 
-> **Estado:** candidato de demonstração, não release comercial. 223 testes aprovados na execução registrada; cobertura de linhas de 83,28%. A inferência real exige Ollama e modelos provisionados. Os testes com modelos simulados não certificam a qualidade da IA real.
+> **Estado:** candidato de demonstração, não release comercial. Grounding V4.1: 294 testes aprovados, 83,78% de cobertura global, 98% no grounding, 10,08 s e dois avisos. Inferência real industrial em Linux: 7 aprovados, 3 parciais (Q05, Q08, Q09), nenhum completamente reprovado; Q10 bloqueou a manipulação testada. Tempo total 398,44 s. Não é certificação de segurança nem release estável. A inferência real exige Ollama e modelos provisionados. Os testes com modelos simulados não certificam a qualidade da IA real.
 
 ## Sumário
 
@@ -30,15 +30,15 @@ A proposta comercial é permitir que organizações consultem manuais, contratos
 
 | Recurso | Implementação / evidência |
 |---|---|
-| Interface HTML integrada | Página servida pelo FastAPI, login, seleção de domínio, upload, listagem, pergunta, resposta, fontes e logout. Teste HTTP aprovado; navegador completo não homologado. |
+| Interface HTML integrada | Página servida pelo FastAPI, login, seleção de domínio, upload, listagem, pergunta, resposta, fontes e logout. Teste HTTP aprovado; login, ingestão e consulta observados no navegador Linux; logout completo e Windows pendentes. |
 | API REST | FastAPI, validação de entradas e endpoints protegidos. Testes locais. |
 | Contas e sessões | SQLite, scrypt com salt, token opaco armazenado por hash, expiração de 1 hora, revogação e desativação. Testes locais. |
 | RBAC e ACL | Papéis reader, ingest, admin; tenant, domínio e ACL por usuário/papel. Testes de isolamento com embeddings simulados. |
 | Ingestão | TXT, MD, PDF, DOCX, XLSX e CSV; OCR opcional para PDF. Suporte em código; não implica homologação de todos os layouts. |
 | Catálogo documental | Listagem, identificação, checksum, metadados e exclusão via API; UI MVP não oferece botão de exclusão. |
 | Recuperação híbrida | Busca lexical BM25, similaridade vetorial e fusão RRF; SQLite no MVP. |
-| Embeddings | Adaptador HTTP Ollama BGE-M3; testes de fluxo simulados, modelo real não homologado. |
-| Geração | Qwen2.5:3b via Model Router/Ollama; resposta fundamentada e referências numeradas. Modelo real não homologado. |
+| Embeddings | Adaptador HTTP Ollama BGE-M3; modelo real validado no cenário industrial Linux. |
+| Geração | Qwen2.5:3b via Model Router/Ollama; resposta fundamentada e referências numeradas. Inferência real avaliada no domínio industrial; demais domínios pendentes. |
 | Reranking | Cross-encoder opcional com modelo local; não habilitado no MVP padrão. |
 | Domínios | 13 perfis, roteamento por palavras-chave ou escolha explícita; não há validação semântica completa por setor. |
 | Auditoria | Eventos persistentes; cadeia HMAC opcional com chave privada. Teste local de adulteração; não equivale a armazenamento imutável. |
@@ -178,7 +178,7 @@ O script MVP remove configurações de Qdrant, reranker, PostgreSQL e issuer OID
 | Qual formulário de manutenção? | FM-01 |
 | Qual a potência do equipamento? | Evidência documental insuficiente |
 
-As quatro respostas foram observadas em simulação industrial com vetores hashing e extrator determinístico, não com Qwen/BGE-M3 reais. O documento não contém instruções reais de manutenção. Se a resposta real divergir, registrar a falha, não alterar a expectativa para fazê-la passar.
+As quatro respostas foram observadas na simulação histórica e confirmadas com Qwen/BGE-M3 reais na V4.1. O documento não contém instruções reais de manutenção. Se a resposta real divergir, registrar a falha, não alterar a expectativa para fazê-la passar.
 
 ## 7. API
 
@@ -228,7 +228,7 @@ Persistência: contas/sessões/auditoria em `data/mvp/accounts.db`, catálogo/ch
 
 | Perfil | Componentes | Estado |
 |---|---|---|
-| MVP Local | FastAPI, HTML, SQLite, Ollama | Fluxo simulado aprovado; IA real pendente |
+| MVP Local | FastAPI, HTML, SQLite, Ollama | Fluxo real industrial avaliado; demais domínios pendentes |
 | Standard proposto | Docker Compose, Qdrant, Ollama, Prometheus, React | Componentes presentes; integração real pendente |
 | Enterprise proposto | PostgreSQL contas, Keycloak/OIDC, Grafana, TLS, backup | Overlay experimental; homologação pendente |
 | Mini/robótica | Núcleo original e módulos de hardware | Código preservado; hardware não homologado |
@@ -246,7 +246,11 @@ Para ambiente desconectado, preparar imagens, dependências e pesos em ambiente 
 
 ## 10. Testes e evidências
 
-Execução registrada: **223 aprovados, 0 falhas reportadas, 2,87 s; 3.301 instruções, 552 não cobertas, 2.749 cobertas (83,28%)**. O relatório arredonda para 83%. Taxa de aprovação de 100% da suíte não é cobertura de 100% nem certificação de segurança.
+Grounding V4.1: 294 testes aprovados, 83,78% de cobertura global, 98% no grounding, 10,08 s e dois avisos. Inferência real industrial em Linux: 7 aprovados, 3 parciais (Q05, Q08, Q09), nenhum completamente reprovado; Q10 bloqueou a manipulação testada. Tempo total 398,44 s. Não é certificação de segurança nem release estável.
+
+[Kit de homologação](docs/homologacao/README.md) · [Grounding](docs/GROUNDING.md) · [Débitos técnicos](docs/TECHNICAL_DEBT.md) · [Validação](docs/VALIDATION.md) · [Roadmap](docs/ROADMAP.md).
+
+Execução histórica do MVP original: **223 aprovados, 0 falhas reportadas, 2,87 s; 3.301 instruções, 552 não cobertas, 2.749 cobertas (83,28%)**. O relatório arredonda para 83%. Taxa de aprovação de 100% da suíte não é cobertura de 100% nem certificação de segurança.
 
 | Evidência | Resultado |
 |---|---|
@@ -304,24 +308,24 @@ atlas/
 | RC1 consolidada | Auditoria HMAC opcional, resiliência de embeddings, isolamento parametrizado |
 | MVP Local | HTML integrado, script Windows e teste do fluxo demonstrativo |
 
-Versão interna `1.0.0-rc.1` (normalizada em Python para `1.0.0rc1`). Esta revisão altera documentação e acrescenta evidências, não altera código ou versão. A reconciliação com a branch main não foi realizada.
+Versão interna `1.0.0-rc.1` (normalizada em Python para `1.0.0rc1`). O Grounding V4.1 foi incorporado sem alteração da versão interna; este pacote acrescenta documentação e ferramentas de avaliação. A reconciliação com a branch main não foi realizada.
 
 Documentação complementar: [0.6](README_060.md), [0.7](README_070.md), [0.8](README_080.md), [0.9](README_090.md), [RC1](README_RC1.md), [MVP](README_MVP.md), [gates consolidados](QUALITY_GATES_CONSOLIDATION.md), [constituição](docs/constitution/), [arquitetura](docs/architecture/), [roadmap original](docs/roadmap/).
 
 ## 12. Roadmap e critérios de aceite
 
-Prioridade imediata: demonstração funcional com IA real, sem exigir infraestrutura Enterprise. Para máquinas sem espaço, propor modo CLOUD com provedor configurável e dados sintéticos, e modo DEMO explicitamente identificado como simulação. Manter modo LOCAL como opção privada. Nenhum desses novos modos foi implementado nesta revisão.
+Prioridade imediata: ampliar a homologação real para os 13 domínios, sem exigir infraestrutura Enterprise. Para máquinas sem espaço, propor modo CLOUD com provedor configurável e dados sintéticos, e modo DEMO explicitamente identificado como simulação. Manter modo LOCAL como opção privada. Nenhum desses novos modos foi implementado nesta revisão.
 
 | Gate futuro | Critério verificável | Estado |
 |---|---|---|
 | HTTP Ollama | Contrato real simulado, erros e timeout | Matriz completa pendente |
-| BGE-M3 / Qwen | Modelos reais e respostas verificadas | Pendente |
+| BGE-M3 / Qwen | Modelos reais e respostas verificadas | Industrial avaliado; demais pendentes |
 | 13 domínios | 10 perguntas por domínio, 130 cenários, fontes e ausência de evidência | Pendente; não confundir com 13 testes de isolamento |
 | Segurança | Cross-tenant, ACL, prompt injection, testes negativos | Parcial |
 | Navegador/Windows | Login, upload, consulta e logout reais | Pendente |
 | Offline | Bloqueio explícito de rede e operação após provisionamento | Pendente |
 | Persistência | Reinicialização e restauração verificadas | Parcial |
-| Cobertura | Meta de 100% de linhas e avaliação de branches | 83,28% de linhas registrada |
+| Cobertura | Meta de 100% de linhas e avaliação de branches | 83,78% de linhas registrada |
 | Enterprise | PostgreSQL, Qdrant, SSO, TLS, backup, carga e observabilidade | Parcial/pendente |
 | Release | Revisão de equipe, reconciliação main, evidências e aceite | Pendente |
 

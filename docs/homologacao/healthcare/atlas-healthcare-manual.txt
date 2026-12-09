@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Administração hospitalar. Unidade fictícia UH-43.
+Procedimento demonstrativo: revisão de cadastro administrativo a cada 15 dias.
+Procedimento complementar: auditoria de agenda a cada 45 dias.
+O formulário fictício RA-43 é utilizado para registro de revisão cadastral.
+Responsável pelo registro: equipe de documentação da unidade UH-43. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

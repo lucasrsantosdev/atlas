@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Administração de imóveis. Unidade fictícia IM-32.
+Procedimento demonstrativo: vistoria cadastral a cada 60 dias.
+Procedimento complementar: revisão de cadastro a cada 180 dias.
+O formulário fictício VI-32 é utilizado para registro de vistoria.
+Responsável pelo registro: equipe de documentação da unidade IM-32. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.

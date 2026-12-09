@@ -1,0 +1,7 @@
+DOCUMENTO FICTÍCIO — EXCLUSIVAMENTE PARA DEMONSTRAÇÃO DE SOFTWARE.
+Gestão de projetos. Unidade fictícia PJ-76.
+Procedimento demonstrativo: revisão de desenho a cada 14 dias.
+Procedimento complementar: verificação de documentação a cada 28 dias.
+O formulário fictício RD-76 é utilizado para registro de revisão.
+Responsável pelo registro: equipe de documentação da unidade PJ-76. A revisão é encaminhada ao supervisor documental quando houver divergência.
+Este documento não estabelece obrigações reais, não constitui orientação profissional nem autoriza operações físicas ou decisões reais.
