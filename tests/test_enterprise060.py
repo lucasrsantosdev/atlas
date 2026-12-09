@@ -46,4 +46,4 @@ def test_startup(monkeypatch,tmp_path):
     from atlas.__main__ import build_atlas
     from atlas.models.runtime import OllamaRuntime,RuntimeHealth
     monkeypatch.setattr(OllamaRuntime,'health',lambda self:RuntimeHealth(False,'ollama','offline'))
-    assert build_atlas().start().version=='0.9.0'
+    assert build_atlas().start().version=='1.0.0-rc.1'

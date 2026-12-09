@@ -61,6 +61,13 @@ class Accounts:
         if not row: raise PermissionError('Invalid session')
         return row[0],row[1],frozenset(row[2].split(',')),frozenset(row[3].split(','))
 
+    def principal(self, tenant, user):
+        with self.db() as c:
+            row = c.execute('SELECT domains,roles FROM users WHERE tenant=? AND user=? AND active=1', (tenant,user)).fetchone()
+        if not row:
+            raise PermissionError('Inactive or unknown identity')
+        return tenant,user,frozenset(row[0].split(',')),frozenset(row[1].split(','))
+
     def revoke(self, token):
         with self.db() as c: c.execute('DELETE FROM sessions WHERE token=?',(self.token_hash(token),))
 

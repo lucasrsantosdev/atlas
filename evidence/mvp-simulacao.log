@@ -1,0 +1,7 @@
+PASS login e acesso protegido
+PASS upload e indexacao hashing {'chunks': 1}
+PASS simulacao: Qual intervalo de inspeção? => 40 horas [1]
+PASS simulacao: Quando substituir o filtro? => 500 horas [1]
+PASS simulacao: Qual formulário? => FM-01 [1]
+PASS simulacao: Qual potência? => Evidência documental insuficiente.
+PASS logout e revogacao

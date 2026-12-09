@@ -17,10 +17,14 @@ class Principal:
 class OllamaEmbeddings:
     def __init__(self, url='http://127.0.0.1:11434', model='bge-m3'):
         self.url, self.model = url.rstrip('/'), model
+        from atlas.security.hardening090 import Resilience
+        self.resilience = Resilience()
     def embed(self, texts):
         req=urllib.request.Request(self.url+'/api/embed',json.dumps({'model':self.model,'input':texts}).encode(),{'Content-Type':'application/json'})
-        with urllib.request.urlopen(req,timeout=120) as response:
-            vectors=json.load(response)['embeddings']
+        def request():
+            with urllib.request.urlopen(req,timeout=120) as response:
+                return json.load(response)['embeddings']
+        vectors=self.resilience.call(request)
         if len(vectors)!=len(texts) or not all(v and all(math.isfinite(x) for x in v) for v in vectors):
             raise ValueError('Invalid embeddings')
         return vectors

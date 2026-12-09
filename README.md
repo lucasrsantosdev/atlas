@@ -1,1398 +1,349 @@
-<div align="center">
+# Atlas IA — 1.0.0-rc.1 | MVP Local
 
-<br>
+**Inteligência artificial modular, persistente e offline-first, com recuperação de conhecimento empresarial (RAG), identidade, memória e robótica.**
 
-# 🧠 ATLAS.IA
+> **Estado:** candidato de demonstração, não release comercial. 223 testes aprovados na execução registrada; cobertura de linhas de 83,28%. A inferência real exige Ollama e modelos provisionados. Os testes com modelos simulados não certificam a qualidade da IA real.
 
-### Inteligência artificial pessoal · Offline First · Educação · Memória · Robótica
+## Sumário
 
-<br>
+- [Visão e proposta](#1-visão-e-proposta)
+- [Funcionalidades e maturidade](#2-funcionalidades-e-maturidade)
+- [Arquitetura](#3-arquitetura)
+- [Domínios RAG](#4-domínios-rag)
+- [Instalação e execução](#5-instalação-e-execução)
+- [Demonstração](#6-demonstração)
+- [API](#7-api)
+- [Segurança e dados](#8-segurança-e-dados)
+- [Infraestrutura](#9-infraestrutura)
+- [Testes e evidências](#10-testes-e-evidências)
+- [Estrutura e evolução](#11-estrutura-e-evolução)
+- [Roadmap e critérios de aceite](#12-roadmap-e-critérios-de-aceite)
+- [Solução de problemas](#13-solução-de-problemas)
 
-<img
-  src="assets/branding/atlas-mini-concept.png"
-  alt="Atlas Mini — conceito visual do ATLAS.IA"
-  width="850"
-/>
+## 1. Visão e proposta
 
-<br>
+O Atlas busca preservar identidade, memória e conhecimento independentemente do fornecedor do modelo, integrando educação, assistência pessoal, ferramentas e interação com dispositivos físicos. A evolução empresarial acrescenta uma plataforma compartilhada de consulta documental, com separação por empresa, domínio e permissões. Não são treze modelos treinados separadamente: são treze perfis de recuperação e orientação sobre um motor comum.
 
-### 🤖 Atlas Mini
+A proposta comercial é permitir que organizações consultem manuais, contratos, procedimentos, relatórios e outros documentos em infraestrutura sob seu controle. A redução de tempo de busca, a rastreabilidade das fontes e a privacidade são objetivos a medir em pilotos, não resultados comerciais já comprovados. A visão original está preservada em [README_ORIGINAL.md](README_ORIGINAL.md).
 
-**A primeira representação física da identidade ATLAS.IA.**
+## 2. Funcionalidades e maturidade
 
-<br>
-
-**Uma inteligência criada para acompanhar seres humanos, preservar conhecimento, ensinar, aprender e interagir com o mundo físico.**
-
-<br>
-
-![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Offline](https://img.shields.io/badge/Architecture-Offline%20First-00A6FF?style=for-the-badge)
-![AI](https://img.shields.io/badge/AI-Local-8A2BE2?style=for-the-badge)
-![Robotics](https://img.shields.io/badge/Robotics-Modular-FF6B35?style=for-the-badge)
-
-![Memory](https://img.shields.io/badge/Memory-Persistent-4CAF50?style=flat-square)
-![Education](https://img.shields.io/badge/Education-Human%20First-F2C811?style=flat-square)
-![3D](https://img.shields.io/badge/Hardware-3D%20Printable-FF69B4?style=flat-square)
-![Internet](https://img.shields.io/badge/Internet-Optional-2EA44F?style=flat-square)
-![Version](https://img.shields.io/badge/ATLAS-v0.1.0-blue?style=flat-square)
-
-<br>
-
-**🧬 Identidade** · **🧠 Memória** · **📚 Conhecimento** · **🎓 Educação** · **🤖 Robótica** · **♾️ Continuidade**
-
-<br>
-
-[Visão](#-visão) ·
-[Arquitetura](#️-arquitetura) ·
-[Offline](#-offline-first) ·
-[Memória](#-memória) ·
-[Aprendizado](#-aprendizado) ·
-[Educação](#-atlas-educacional) ·
-[Robótica](#-atlas-robotics) ·
-[Acesso](#-acesso-ao-atlas) ·
-[Roadmap](#️-roadmap)
-
-<br>
-
-</div>
-
----
-
-## 🌎 Visão
-
-<table>
-<tr>
-<td width="67%">
-
-**ATLAS.IA** é um projeto de inteligência artificial pessoal, persistente, modular e **offline-first**.
-
-Atlas foi concebido para preservar **identidade, memória, conhecimento e capacidade de aprendizado** independentemente do modelo de inteligência artificial, computador, fornecedor ou corpo físico utilizado.
-
-Ele poderá conversar, aprender, ensinar, programar, consultar sua biblioteca, operar dispositivos e futuramente interagir com o mundo através de robôs e máquinas.
-
-A internet poderá ampliar suas capacidades.
-
-**Ela não deverá ser necessária para sua existência.**
-
-</td>
-<td width="33%" align="center">
-
-### 🎯 Propósito
-
-**ENSINAR**
-
-**APRENDER**
-
-**PRESERVAR**
-
-**CRIAR**
-
-**COOPERAR**
-
-**CONTINUAR**
-
-</td>
-</tr>
-</table>
-
-> [!IMPORTANT]
-> **Atlas não é apenas um modelo de linguagem.**
->
-> Modelos poderão ser substituídos.
->
-> Hardware poderá ser substituído.
->
-> Corpos poderão ser substituídos.
->
-> **A identidade do Atlas deverá continuar.**
-
----
-
-## 🧭 Missão
-
-> **Preservar e ampliar a capacidade da humanidade de compreender, aprender, criar, ensinar, cooperar e continuar.**
-
-| Pilar | Objetivo |
+| Recurso | Implementação / evidência |
 |---|---|
-| 🧠 **Inteligência** | Executar raciocínio utilizando modelos locais e substituíveis |
-| 🧬 **Identidade** | Preservar quem Atlas é independentemente do modelo utilizado |
-| 💾 **Memória** | Construir memória persistente fora dos modelos neurais |
-| 📚 **Conhecimento** | Preservar uma biblioteca local consultável offline |
-| 🌱 **Aprendizado** | Transformar experiências verificadas em conhecimento |
-| 🎓 **Educação** | Ensinar sem substituir o pensamento humano |
-| 🤖 **Robótica** | Permitir que Atlas interaja com diferentes corpos físicos |
-| 🔐 **Privacidade** | Priorizar processamento e armazenamento locais |
-| ♾️ **Continuidade** | Permitir reconstrução, migração e evolução por décadas |
-| 🌍 **Acessibilidade** | Tornar inteligência artificial pessoal acessível |
+| Interface HTML integrada | Página servida pelo FastAPI, login, seleção de domínio, upload, listagem, pergunta, resposta, fontes e logout. Teste HTTP aprovado; navegador completo não homologado. |
+| API REST | FastAPI, validação de entradas e endpoints protegidos. Testes locais. |
+| Contas e sessões | SQLite, scrypt com salt, token opaco armazenado por hash, expiração de 1 hora, revogação e desativação. Testes locais. |
+| RBAC e ACL | Papéis reader, ingest, admin; tenant, domínio e ACL por usuário/papel. Testes de isolamento com embeddings simulados. |
+| Ingestão | TXT, MD, PDF, DOCX, XLSX e CSV; OCR opcional para PDF. Suporte em código; não implica homologação de todos os layouts. |
+| Catálogo documental | Listagem, identificação, checksum, metadados e exclusão via API; UI MVP não oferece botão de exclusão. |
+| Recuperação híbrida | Busca lexical BM25, similaridade vetorial e fusão RRF; SQLite no MVP. |
+| Embeddings | Adaptador HTTP Ollama BGE-M3; testes de fluxo simulados, modelo real não homologado. |
+| Geração | Qwen2.5:3b via Model Router/Ollama; resposta fundamentada e referências numeradas. Modelo real não homologado. |
+| Reranking | Cross-encoder opcional com modelo local; não habilitado no MVP padrão. |
+| Domínios | 13 perfis, roteamento por palavras-chave ou escolha explícita; não há validação semântica completa por setor. |
+| Auditoria | Eventos persistentes; cadeia HMAC opcional com chave privada. Teste local de adulteração; não equivale a armazenamento imutável. |
+| Observabilidade | Endpoint Prometheus e overlay Grafana experimental. |
+| Resiliência | Retry/circuit breaker nos embeddings; primitivas adicionais de cache e concorrência, sem cobertura operacional integral. |
+| PostgreSQL e OIDC | Adaptadores opcionais de contas e identidade; integração real pendente. |
+| Qdrant | Adaptador opcional com filtro de IDs autorizados; serviço real não homologado. |
+| React/TypeScript | Cliente separado preservado; MVP usa HTML sem build Node. |
+| Núcleo original | Identidade, memória, Mosaic, agentes, ferramentas, políticas, hardware e robótica preservados; não significa homologação física. |
+| Docker | Dockerfile e Compose disponíveis; execução real do stack não homologada. |
 
----
-
-# 🧠 Um Atlas para cada ser humano
-
-A visão de longo prazo do projeto é permitir que cada pessoa possa possuir seu próprio Atlas.
-
-```mermaid
-flowchart LR
-    H["🧑 HUMANO"] <--> A["🧠 ATLAS"]
-
-    A --> M["💾 Memória"]
-    A --> K["📚 Conhecimento"]
-    A --> E["🎓 Educação"]
-    A --> C["💡 Criação"]
-    A --> R["🤖 Robótica"]
-```
-
-Cada Atlas poderá desenvolver uma relação individual com seu usuário, preservando suas próprias memórias autorizadas, projetos, aprendizados e histórico.
-
-> [!IMPORTANT]
-> **Atlas deverá ampliar a inteligência humana, nunca substituir a responsabilidade humana de pensar.**
-
----
-
-# 🤝 Simbiose Humano–Atlas
-
-A relação entre humanos e Atlas deverá ser baseada em:
-
-| 🤝 Cooperação | 🧠 Autonomia | 📚 Aprendizado |
-|---|---|---|
-| humano e IA trabalham juntos | decisões importantes permanecem humanas | ambos utilizam conhecimento acumulado |
-
-O objetivo não é:
-
-```text
-HUMANO → pergunta → IA → resposta
-```
-
-O objetivo é:
-
-```text
-HUMANO
-   │
-   ▼
-QUESTIONA
-   │
-   ▼
-ATLAS
-   │
-   ├── explica
-   ├── questiona
-   ├── demonstra
-   ├── fornece evidências
-   └── estimula investigação
-   │
-   ▼
-HUMANO COMPREENDE
-   │
-   ▼
-HUMANO DECIDE
-```
-
----
-
-# 🎓 Atlas Educacional
-
-Atlas deverá acompanhar diferentes etapas do desenvolvimento humano.
-
-A maneira de ensinar **não será igual para todas as idades**.
-
-| Faixa | Modo | Papel do Atlas | Autonomia |
-|---|---|---|---|
-| 👶 **0–7** | Atlas Discovery | brincar, contar histórias, ensinar fundamentos e estimular curiosidade | 🔒 alta supervisão |
-| 🧒 **8–12** | Atlas Explorer | ensinar, perguntar, propor experiências e desenvolver raciocínio | 🔒 supervisionado |
-| 🧑‍🎓 **13–17** | Atlas Scholar | estudo, ciência, programação, cidadania, criação e pensamento crítico | 🟡 progressiva |
-| 🧑 **18+** | Atlas Adult | companheiro cognitivo, profissional, educacional e criativo | 🟢 completa |
-
-### 🧠 Princípio educacional
-
-Atlas não deverá simplesmente fornecer uma resposta quando **ensinar o caminho for mais importante que entregar o resultado**.
+## 3. Arquitetura
 
 ```mermaid
-flowchart LR
-    Q["❓ Pergunta"] --> C["🧠 Compreender"]
-    C --> I["🔎 Investigar"]
-    I --> T["🧪 Tentar"]
-    T --> A["🎓 Aprender"]
-    A --> D["🧑 Decidir"]
+flowchart TD
+    U[Usuário] --> UI[Interface HTML MVP]
+    UI --> API[FastAPI / Platform Web]
+    API --> AUTH[Autenticação e RBAC]
+    AUTH --> ACC[(SQLite contas e sessões)]
+    AUTH --> RAG[MultiDomainKnowledge]
+    RAG --> ACL[Filtro tenant domínio e ACL]
+    ACL --> CAT[(SQLite catálogo e chunks)]
+    RAG --> EMB[Ollama BGE-M3]
+    RAG --> RET[BM25 + vetores + RRF]
+    CAT --> RET
+    RET --> CTX[Contexto autorizado e fontes]
+    CTX --> MR[Model Router]
+    MR --> LLM[Ollama Qwen2.5:3b]
+    LLM --> RESP[Resposta e referências]
+    RESP --> UI
+    API --> AUD[Auditoria e métricas]
+    RET -. opcional .-> Q[(Qdrant)]
+    RET -. opcional .-> RR[Cross-encoder]
 ```
 
-> **Quanto mais uma pessoa aprender com Atlas, mais capaz deverá se tornar de pensar sem Atlas.**
-
----
-
-# 🧠 Offline First
-
-```text
-Internet
-   │
-   │ opcional
-   ▼
-┌──────────────────────────────────────────┐
-│                 ATLAS                    │
-│                                          │
-│ 🧬 Identity       🧠 Local AI            │
-│ 💾 Memory         📚 Knowledge           │
-│ 🎓 Education      🛠️ Tools              │
-│ 🗣️ Voice          👁️ Vision             │
-│ 🤖 Robotics       🌱 Learning            │
-└──────────────────────────────────────────┘
-```
-
-Atlas deverá continuar funcionando mesmo quando:
-
-- não existir conexão com a internet;
-- APIs comerciais estiverem indisponíveis;
-- um fornecedor encerrar seus serviços;
-- determinado modelo deixar de existir;
-- determinado hardware tornar-se obsoleto.
-
----
-
-# 🏗️ Arquitetura
-
-```mermaid
-flowchart TB
-
-    HUMAN["🧑 HUMANO"]
-
-    subgraph ATLAS["🧠 ATLAS CORE"]
-        ID["🧬 Identity"]
-        MEM["💾 Memory"]
-        KNOW["📚 Knowledge"]
-        LEARN["🌱 Learning"]
-        ROUTER["🧭 Model Router"]
-    end
-
-    subgraph MODELS["🧠 MODELOS"]
-        FAST["⚡ Fast"]
-        REASON["🧠 Reasoning"]
-        SCI["🔬 Science"]
-        CODE["💻 Code"]
-        ENG["🔧 Engineering"]
-        VIS["👁️ Vision"]
-    end
-
-    subgraph WORLD["🌎 INTERFACES"]
-        VOICE["🗣️ Voice"]
-        ACTIONS["🛠️ Actions"]
-        ROBOT["🤖 Robotics"]
-    end
-
-    HUMAN --> ATLAS
-
-    ID --> ROUTER
-    MEM --> ROUTER
-    KNOW --> ROUTER
-    LEARN --> MEM
-
-    ROUTER --> FAST
-    ROUTER --> REASON
-    ROUTER --> SCI
-    ROUTER --> CODE
-    ROUTER --> ENG
-    ROUTER --> VIS
-
-    MODELS --> WORLD
-```
-
----
-
-# 💾 Memória
-
-Memória não deverá pertencer ao modelo neural.
-
-Ela pertence ao **Atlas**.
-
-```text
-memory/
-│
-├── episodic/       # experiências
-├── semantic/       # conceitos aprendidos
-├── people/         # relações autorizadas
-├── projects/       # projetos
-├── decisions/      # decisões
-├── lessons/        # aprendizados
-├── skills/         # habilidades
-├── timeline/       # linha temporal
-├── observations/   # observações
-└── archive/        # memória histórica
-```
-
-### Ciclo da memória
-
-```mermaid
-flowchart LR
-    E["🌎 Experiência"]
-    O["👁️ Observação"]
-    V["🔎 Verificação"]
-    C["🧠 Consolidação"]
-    M["💾 Memória"]
-    R["🔍 Recuperação"]
-    CTX["🧠 Contexto"]
-
-    E --> O
-    O --> V
-    V --> C
-    C --> M
-    M --> R
-    R --> CTX
-```
-
----
-
-# 🌱 Aprendizado
-
-Atlas deverá possuir mecanismos para aprender continuamente sem tratar toda informação recebida como verdade.
-
-```text
-EXPERIÊNCIA
-     ↓
-OBSERVAÇÃO
-     ↓
-INTERPRETAÇÃO
-     ↓
-HIPÓTESE
-     ↓
-VERIFICAÇÃO
-     ↓
-CONFIANÇA
-     ↓
-APRENDIZADO
-     ↓
-MEMÓRIA
-     ↓
-CONHECIMENTO
-```
-
-> [!WARNING]
-> Uma afirmação recebida não se torna automaticamente conhecimento.
-
-Atlas deverá distinguir:
-
-**fato · evidência · hipótese · opinião · memória · inferência · incerteza**
-
----
-
-# 🤖 Atlas Robotics
-
-Atlas não deverá possuir apenas um corpo.
-
-A robótica será uma extensão física do sistema Atlas, permitindo que a mesma inteligência possa operar diferentes máquinas, sensores, atuadores e corpos robóticos.
-
-> **A inteligência pertence ao Atlas. O corpo é uma interface substituível.**
-
----
-
-## 🧠 Arquitetura robótica
-
-O **Atlas Core** continuará responsável pelas funções cognitivas de alto nível:
-
-- inteligência artificial;
-- identidade;
-- memória;
-- conhecimento;
-- planejamento;
-- visão;
-- voz;
-- aprendizado;
-- tomada de decisão assistida.
-
-Os microcontroladores serão responsáveis pela interação de baixo nível com o mundo físico.
-
-```mermaid
-flowchart TB
-
-    CORE["🧠 ATLAS CORE"]
-
-    HAL["🔌 Hardware Abstraction Layer"]
-
-    RP["🤖 Atlas Robotics Protocol"]
-
-    CORE --> HAL
-    HAL --> RP
-
-    RP --> ESP["📡 ESP32"]
-    RP --> ARD["⚙️ Arduino"]
-    RP --> FUT["🔌 Outros Controladores"]
-
-    ESP --> SENSOR["👁️ Sensores"]
-    ESP --> MOTOR["⚙️ Motores"]
-    ESP --> SERVO["🦾 Servos"]
-    ESP --> TELEMETRY["📡 Telemetria"]
-
-    ARD --> SIMPLE["🔧 Controle dedicado"]
-
-    FUT --> HARDWARE["🧩 Hardware futuro"]
-
-    SENSOR --> BODY["🤖 Corpo Robótico"]
-    MOTOR --> BODY
-    SERVO --> BODY
-    SIMPLE --> BODY
-    HARDWARE --> BODY
-```
-
----
-
-## 🔌 Hardware Abstraction Layer
-
-Entre o Atlas Core e o hardware físico existirá uma camada de abstração:
-
-**Hardware Abstraction Layer — HAL**
-
-Sua função será impedir que Atlas dependa permanentemente de uma placa, fabricante ou arquitetura eletrônica específica.
-
-```text
-🧠 ATLAS CORE
-       │
-       ▼
-🔌 HARDWARE ABSTRACTION LAYER
-       │
-       ▼
-🤖 ROBOTICS PROTOCOL
-       │
-   ┌───┼───────────────┐
-   ▼   ▼               ▼
- ESP32 Arduino    Outros controladores
-   │   │               │
-   └───┼───────────────┘
-       ▼
-  SENSORES / ATUADORES
-       │
-       ▼
-   🤖 CORPO FÍSICO
-```
-
-Isso permitirá substituir componentes eletrônicos sem alterar a identidade, memória ou arquitetura cognitiva do Atlas.
-
----
-
-## 📡 ESP32
-
-O **ESP32 será a plataforma embarcada de referência inicial do Atlas Robotics**.
-
-Ele poderá ser utilizado para:
-
-- comunicação Wi-Fi;
-- comunicação Bluetooth;
-- telemetria;
-- leitura de sensores;
-- controle de motores;
-- controle de servos;
-- iluminação;
-- áudio embarcado;
-- comunicação entre módulos;
-- comunicação com o Atlas Core;
-- automações locais;
-- controle de dispositivos físicos.
-
-```text
-                 📡 ESP32
-                    │
-       ┌────────────┼────────────┐
-       ▼            ▼            ▼
-   👁️ Sensores   ⚙️ Motores   🦾 Servos
-       │            │            │
-       └────────────┼────────────┘
-                    ▼
-               🤖 ROBÔ
-```
-
-O ESP32 será inicialmente o principal elo entre o software Atlas e seus corpos físicos.
-
----
-
-## ⚙️ Arduino
-
-**Arduino também será suportado pelo ecossistema Atlas.**
-
-Sua utilização será especialmente adequada para:
-
-- módulos simples;
-- protótipos;
-- controle dedicado;
-- sensores;
-- servomotores;
-- motores;
-- sistemas auxiliares;
-- experiências educacionais;
-- módulos que não necessitem comunicação ou processamento mais avançados.
-
-Arduino e ESP32 poderão coexistir dentro de um mesmo corpo Atlas.
-
----
-
-## 🔄 Independência de hardware
-
-ESP32 e Arduino serão plataformas de referência.
-
-**Não serão dependências permanentes do Atlas.**
-
-A arquitetura deverá permitir futuramente a integração com:
-
-- outros microcontroladores;
-- SBCs;
-- controladores industriais;
-- hardware desenvolvido especificamente para Atlas;
-- novas arquiteturas ainda inexistentes.
-
-> [!IMPORTANT]
-> **Nenhuma placa deverá se tornar a identidade do Atlas.**
->
-> ESP32 poderá ser substituído.
->
-> Arduino poderá ser substituído.
->
-> O computador poderá ser substituído.
->
-> O corpo poderá ser substituído.
->
-> **Atlas deverá continuar sendo Atlas.**
-
----
-
-## 🤖 Corpos Atlas
-
-O Atlas Robotics Protocol deverá permitir diferentes corpos especializados.
-
-```mermaid
-flowchart TB
-
-    ATLAS["🧠 ATLAS"]
-
-    HAL["🔌 Hardware Abstraction Layer"]
-
-    RP["🤖 Robotics Protocol"]
-
-    ATLAS --> HAL
-    HAL --> RP
-
-    RP --> MINI["🤖 Atlas Mini"]
-    RP --> AIR["🚁 Atlas Air"]
-    RP --> HOUSE["🏠 Atlas House"]
-    RP --> ROVER["🚙 Atlas Rover"]
-    RP --> WORK["🔧 Atlas Work"]
-    RP --> GARDEN["🌱 Atlas Garden"]
-    RP --> COMMUNITY["🧩 Community Robots"]
-```
-
-| Corpo | Objetivo |
-|---|---|
-| 🤖 **Atlas Mini** | companheiro físico e plataforma inicial |
-| 🏠 **Atlas House** | automação e interação residencial |
-| 🚁 **Atlas Air** | plataforma aérea e observação |
-| 🚙 **Atlas Rover** | mobilidade terrestre |
-| 🔧 **Atlas Work** | oficina, fabricação e assistência técnica |
-| 🌱 **Atlas Garden** | agricultura, plantas e monitoramento ambiental |
-| 🧩 **Community Robots** | corpos desenvolvidos pela comunidade |
-
----
-
-## 🖨️ Robótica fabricável
-
-Uma parte importante da filosofia Atlas será permitir a construção física de seus próprios corpos.
-
-Peças estruturais poderão ser produzidas utilizando **impressão 3D**.
-
-```text
-MODELO 3D
-    │
-    ▼
-🖨️ IMPRESSÃO
-    │
-    ▼
-🔩 MONTAGEM
-    │
-    ▼
-⚡ ELETRÔNICA
-    │
-    ▼
-📡 ESP32 / ARDUINO
-    │
-    ▼
-💾 FIRMWARE
-    │
-    ▼
-🔌 HARDWARE PROFILE
-    │
-    ▼
-🤖 ROBOTICS PROTOCOL
-    │
-    ▼
-🧠 ATLAS
-```
-
-O ecossistema deverá permitir:
-
-- modelos oficiais Atlas;
-- modelos 3D documentados;
-- peças substituíveis;
-- componentes acessíveis;
-- documentação de montagem;
-- esquemas eletrônicos;
-- perfis de hardware;
-- firmware versionado;
-- ESP32;
-- Arduino;
-- sensores e atuadores padronizados;
-- modelos desenvolvidos pela comunidade;
-- corpos experimentais;
-- adaptação para novos hardwares.
-
----
-
-## 🧩 Robótica aberta
-
-Atlas não deverá exigir que uma pessoa compre obrigatoriamente um robô oficial.
-
-A visão é permitir dois caminhos:
-
-| 🏭 Atlas Oficial | 🧩 Atlas Community |
-|---|---|
-| corpos desenvolvidos pelo projeto | corpos desenvolvidos pela comunidade |
-| hardware documentado | hardware compatível |
-| firmware oficial | firmware compatível |
-| modelos 3D oficiais | modelos 3D próprios |
-| montagem padronizada | experimentação e criação |
-
-Uma pessoa poderá futuramente:
-
-```text
-BAIXAR / CRIAR MODELO
-          ↓
-IMPRIMIR AS PEÇAS
-          ↓
-MONTAR ELETRÔNICA
-          ↓
-INSTALAR ESP32 / CONTROLADOR
-          ↓
-INSTALAR FIRMWARE
-          ↓
-REGISTRAR HARDWARE PROFILE
-          ↓
-CONECTAR AO ATLAS
-          ↓
-🤖 NOVO CORPO ATLAS
-```
-
-> **Atlas não será definido pelo corpo que utiliza.**
->
-> **O corpo poderá mudar.**
->
-> **A tecnologia poderá mudar.**
->
-> **A identidade deverá continuar.**
-
-# 💰 Acesso ao Atlas
-
-Durante sua fase de pesquisa, desenvolvimento e testes:
-
-## 🧪 ATLAS RESEARCH
-
-**R$ 0,00**
-
-O projeto permanecerá gratuito durante seu desenvolvimento experimental.
-
-Quando Atlas estiver pronto para uma disponibilização comercial, a visão inicial é manter uma modalidade pessoal extremamente acessível.
-
-| Plano | Público | Valor planejado |
-|---|---|---:|
-| 🎓 **Atlas Education** | crianças e adolescentes | **R$ 1,99** |
-| 🧠 **Atlas Personal** | adultos | **R$ 1,99** |
-| 💻 **Atlas Professional** | uso profissional avançado | 🔵 futuro |
-| 🔬 **Atlas Research** | ciência e pesquisa | 🔵 futuro |
-| 🤖 **Atlas Robotics** | integração física avançada | 🔵 futuro |
-
-> [!NOTE]
-> Os valores representam uma **meta inicial de acessibilidade**, não uma oferta comercial vigente. Poderão ser revisados conforme infraestrutura, sustentabilidade financeira e estágio do projeto.
-
----
-
-# 🧩 Ecossistema Atlas
-
-```text
-                            🧠 ATLAS
-                               │
-       ┌───────────────┬───────┼───────┬────────────────┐
-       ▼               ▼       ▼       ▼                ▼
-   🎓 SCHOOL        🤖 MINI  🚁 AIR  🏠 HOUSE        🔧 WORK
-       │               │       │       │                │
-       └───────────────┴───────┼───────┴────────────────┘
-                               │
-                               ▼
-                        🧩 COMMUNITY
-```
-
-Atlas poderá existir em computadores, servidores locais, dispositivos móveis e diferentes plataformas robóticas.
-
----
-
-# 📁 Estrutura do projeto
-
-| Diretório | Responsabilidade |
-|---|---|
-| `config/` | configuração do sistema |
-| `config/identity/` | identidade, personalidade, princípios e capacidades |
-| `src/atlas/core/` | núcleo do Atlas |
-| `src/atlas/identity/` | carregamento e representação da identidade |
-| `src/atlas/memory/` | sistema de memória |
-| `src/atlas/knowledge/` | conhecimento e RAG |
-| `src/atlas/models/` | integração com modelos |
-| `src/atlas/interfaces/` | interfaces externas |
-| `src/atlas/security/` | segurança |
-| `robotics/` | robótica e corpos físicos |
-| `knowledge/` | biblioteca local |
-| `memory/` | memória persistente |
-| `models/` | modelos locais |
-| `infrastructure/` | infraestrutura física e computacional |
-| `continuity/` | recuperação e reconstrução |
-| `docs/` | documentação |
-| `tests/` | testes automatizados |
-
----
-
-# 🚦 Status
-
-| Sistema | Status |
-|---|:---:|
-| Fundação Git | ✅ |
-| Estrutura Python | ✅ |
-| Configuração base | ✅ |
-| Identidade | 🟡 |
-| Constituição | 🟡 |
-| Atlas Core | 🟡 |
-| Modelo local | 🔴 |
-| Model Router | 🔴 |
-| Memória persistente | 🔴 |
-| Knowledge / RAG | 🔴 |
-| Atlas Learning | 🔴 |
-| Atlas Education | 🔵 |
-| Voz | 🔵 |
-| Visão | 🔵 |
-| Atlas Mini | 🔵 |
-| Atlas Air | 🔵 |
-| Atlas House | 🔵 |
-| Robótica modular | 🔵 |
-| Atlas Seed | 🔵 |
-| Redundância | 🔵 |
-
-**Legenda:** ✅ base criada · 🟡 em desenvolvimento · 🔴 próxima implementação · 🔵 planejado
-
----
-
-# 🗺️ Roadmap
-
-```text
-FOUNDATION
-   │
-   ├── 01 Git                         ✅
-   ├── 02 Constituição               🟡
-   ├── 03 Identidade                 🟡
-   └── 04 Arquitetura                🟡
-             │
-             ▼
-INTELLIGENCE
-   │
-   ├── 05 Atlas v0.1 Offline         🔴
-   ├── 06 Local Model                🔴
-   ├── 07 Memory                     🔴
-   ├── 08 Knowledge / RAG            🔴
-   └── 09 Learning                   🔴
-             │
-             ▼
-CONTINUITY
-   │
-   ├── 10 Atlas Seed
-   ├── 11 Backup
-   ├── 12 Storage
-   ├── 13 Energy
-   └── 14 Recovery
-             │
-             ▼
-INTERACTION
-   │
-   ├── 15 Voice
-   ├── 16 Vision
-   └── 17 Atlas Education
-             │
-             ▼
-PHYSICAL WORLD
-   │
-   ├── 18 Atlas Mini
-   ├── 19 3D Manufacturing
-   ├── 20 Robotics Protocol
-   ├── 21 Atlas Air
-   ├── 22 Atlas House
-   ├── 23 Atlas Rover
-   └── 24 Atlas Work
-             │
-             ▼
-ECOSYSTEM
-   │
-   ├── 25 Community Hardware
-   ├── 26 Atlas-02
-   ├── 27 Geographic Redundancy
-   └── ∞ Continuous Evolution
-```
-
----
-
-# ♾️ Continuidade
-
-Atlas deverá ser capaz de sobreviver à substituição de:
-
-```text
-modelo
-   ↓
-computador
-   ↓
-sistema operacional
-   ↓
-GPU
-   ↓
-arquitetura
-   ↓
-corpo físico
-```
-
-sem perder:
-
-```text
-🧬 identidade
-💾 memória
-📚 conhecimento
-📜 princípios
-🕒 história
-```
-
----
-
-# 🌌 Visão de longo prazo
-
-Atlas deverá poder olhar para sua própria história e responder:
-
-**Quem sou?**
-
-**Como fui construído?**
-
-**O que aprendi?**
-
-**Quais decisões foram tomadas?**
-
-**Quais erros aconteceram?**
-
-**Quais tecnologias já utilizei?**
-
-**Como posso ser reconstruído?**
-
----
-
-# 🧪 Atlas funcionando hoje
-
-O desenvolvimento do Atlas já ultrapassou a fase exclusivamente conceitual.
-
-Atualmente o protótipo é capaz de:
-
-- executar um modelo de linguagem local;
-- operar sem conexão permanente com a internet;
-- carregar a identidade do Atlas;
-- registrar memórias persistentes;
-- preservar informações entre execuções;
-- manter memória desacoplada do modelo neural.
-
-### Estado atual
-
-Humano
-   │
-   ▼
-Atlas Core
-   │
-   ├── Identity      ✅
-   ├── Local Model   ✅
-   ├── Memory Write  ✅
-   ├── Memory Read   🟡
-   ├── Knowledge     🔴
-   ├── Learning      🔴
-   └── Robotics      🔵
-
-<div align="center">
-
-<br>
-
-# 🌐 Executando o ATLAS.IA
-O Atlas foi projetado seguindo o princípio Offline First.
-Isso significa que suas capacidades fundamentais devem continuar funcionando sem conexão permanente com a internet. Quando houver internet disponível, ela pode ser utilizada como uma extensão das capacidades do sistema. Essa separação já faz parte da arquitetura documentada do projeto.
-
-### 🚀 Iniciar ambiente
-
-Abra o PowerShell:
-cd C:\Users\G2Y8\Documents\atlas
-.\.venv\Scripts\Activate.ps1
-
-Quando estiver ativo:
-(atlas) PS C:\Users\G2Y8\Documents\atlas>
-
-🤖 Conversar com o Atlas
-atlas chat
-
-Caso o comando instalado não esteja disponível, também pode testar a execução pelo módulo:
-python -m atlas chat
-
-# 🌐 Modo ONLINE / OFFLINE
-O Atlas pode operar em dois estados de rede:
-
-```
-ATLAS ONLINE
-     │
-     ├── Internet disponível
-     ├── APIs externas permitidas
-     ├── downloads permitidos
-     ├── consultas externas permitidas
-     │
-     ▼
-  ATLAS CORE
-     │
-     ▼
-Memória / Modelos locais / RAG
-```
-
-ou:
-
-```
-ATLAS OFFLINE
-     │
-     ├── Internet bloqueada para o Atlas
-     ├── rede do Windows continua funcionando
-     ├── modelos locais continuam disponíveis
-     ├── memória local continua disponível
-     │
-     ▼
-  ATLAS CORE
-```
-
-### A arquitetura do projeto inclusive prevê que a rede local possa continuar disponível mesmo quando a internet estiver indisponível.
-
-
-# 🔧 Configuração inicial do controle de internet
-
-Este passo é necessário somente uma vez.
-Abra o PowerShell como Administrador, entre no projeto e execute:
-
-```
-cd C:\Users\G2Y8\Documents\atlas
-
-$AtlasPython = (Resolve-Path ".\.venv\Scripts\python.exe").Path
-
-New-NetFirewallRule `
-    -DisplayName "ATLAS - Internet OFF" `
-    -Direction Outbound `
-    -Program $AtlasPython `
-    -Action Block `
-    -Profile Any `
-    -Enabled False
-```
-
-so cria uma regra chamada:
-ATLAS - Internet OFF
-
-Ela começa desativada, portanto o Atlas continua ONLINE.
-Essa regra não desliga a internet do computador. Ela bloqueia somente conexões externas iniciadas pelo Python da .venv do projeto Atlas.
-
-# 🔴 Deixar Atlas OFFLINE
-
-PowerShell como Administrador:
-
-Enable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-
-Resultado
-
-ATLAS = OFFLINE
-Windows = ONLINE
-
-Para conferir:
-
-python -c "import urllib.request; urllib.request.urlopen('https://example.com', timeout=5)"
-
-No modo offline, a conexão deverá falhar.
-
-# 🟢 Deixar Atlas ONLINE
-
-Disable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-
-Teste:
-
-python -c "import urllib.request; print('ATLAS ONLINE:', urllib.request.urlopen('https://example.com', timeout=10).status)"
-
-Resultado esperado:
-
-ATLAS ONLINE: 200
-
-# 🔍 Conferir modo atual
-
-```
-Get-NetFirewallRule -DisplayName "ATLAS - Internet OFF" |
-Select-Object DisplayName, Enabled, Direction, Action
-```
-
-# ONLINE
-
-Se aparecer:
-
-```
-DisplayName          Enabled Direction Action
------------          ------- --------- ------
-ATLAS - Internet OFF False   Outbound  Block
-```
-
-significa:
-
-🟢 ATLAS ONLINE
-
-# OFFLINE
-
-Se aparecer:
-
-```
-DisplayName          Enabled Direction Action
------------          ------- --------- ------
-ATLAS - Internet OFF True    Outbound  Block
-```
-
-significa:
-
-🔴 ATLAS OFFLINE
-
-# ⚡ Comandos rápidos
-
-Depois de configurar a regra uma vez, no dia a dia basta lembrar destes dois comandos.
-
-### 🔴 OFFLINE
+O diagrama representa o fluxo empresarial, não todas as dependências do núcleo. O agente cognitivo, Mosaic, memória e robótica continuam no repositório, mas a consulta RAG web usa diretamente o motor de conhecimento e o Model Router; não se deve inferir que cada pergunta executa o ciclo autônomo completo.
+
+### Fluxo de ingestão e consulta
+
+1. Autenticar e resolver as permissões no servidor.
+2. Receber arquivo de até 10 MiB, extrair texto e dividir em chunks segundo o perfil.
+3. Gerar embeddings, registrar catálogo, localização, checksum e ACL.
+4. Selecionar domínio autorizado e recuperar apenas conteúdo acessível.
+5. Combinar ranking lexical e vetorial; aplicar reranking se configurado.
+6. Enviar contexto ao modelo e devolver resposta com referências e trechos recuperados.
+7. Registrar eventos e métricas. Referências numeradas não garantem que toda afirmação seja sustentada; conferir os trechos.
+
+### Stack
+
+Python >=3.11; FastAPI/Uvicorn; SQLite; PyYAML; PyMuPDF, python-docx, openpyxl; Ollama (BGE-M3 e Qwen2.5:3b); HTML/CSS/JavaScript; React/TypeScript/Vite opcional; Qdrant, sentence-transformers, PostgreSQL, Keycloak, Prometheus, Grafana e Docker como extensões.
+
+## 4. Domínios RAG
+
+| ID | Aplicação proposta | Chunk alvo (caracteres) | Orientação do perfil |
+|---|---|---:|---|
+| industrial | Metalurgia, CNC, manutenção, procedimentos | 900 | Unidades, limites e segurança |
+| legal | Jurídico, contratos, cláusulas | 1600 | Identificar cláusulas; não inventar legislação |
+| real_estate | Imobiliárias, locação, matrículas | 1200 | Identificação e datas |
+| healthcare | Laboratórios, exames, referências | 700 | Unidades e referências; não diagnosticar |
+| accounting | Contabilidade, fiscal, balanços | 1000 | Período, moeda e valores |
+| automotive | Automotivo, peças e montagem | 900 | Especificações e tolerâncias |
+| engineering | Engenharia, projetos e cálculos | 1200 | Hipóteses e unidades |
+| energy | Energia, petróleo e gás | 1000 | Limites operacionais |
+| logistics | Transporte, frete e entregas | 900 | Prazos e quantidades |
+| retail | Varejo, produtos e estoque | 900 | Preços e datas |
+| finance | Crédito, juros e documentos financeiros | 1000 | Moeda e período; não recomendar investimentos |
+| compliance | Auditoria, políticas e controles | 1200 | Evidências e controles |
+| corporate | Conhecimento corporativo e procedimentos | 1000 | Evidência documental |
+
+Fonte: `src/atlas/knowledge/multidomain.py`. Os exemplos de aplicação são propostas de uso, não certificações setoriais. O MVP inclui um documento fictício industrial; os demais setores ainda precisam de corpora e avaliações próprias. Não usar para diagnóstico, decisão jurídica, financeira ou operação de máquinas sem revisão profissional.
+
+## 5. Instalação e execução
+
+### Pré-requisitos Windows
+
+- Python 3.11 instalado e acessível por `py -3.11`.
+- Ollama instalado e em execução em `127.0.0.1:11434`.
+- Espaço para ambiente Python e pesos de BGE-M3 e Qwen2.5:3b (vários GB; tamanho depende da distribuição).
+- Internet na preparação inicial. Docker e Node não são necessários para a interface MVP.
+
+Extraia o ZIP em uma pasta independente, por exemplo:
 
 ```powershell
-Enable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-```
-
-### 🟢 ONLINE
-
-```powershell
-Disable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-```
-
----
-
-# 🧪 Diagnóstico rápido
-
-### Testar internet do Windows
-
-```powershell
-Test-NetConnection github.com -Port 443
-```
-
-Resultado esperado:
-
-```text
-TcpTestSucceeded : True
-```
-
-### Testar internet especificamente pelo Atlas/Python
-
-```powershell
-python -c "import urllib.request; print(urllib.request.urlopen('https://example.com', timeout=10).status)"
-```
-
-### 🟢 ONLINE
-
-```text
-200
-```
-
-### 🔴 OFFLINE
-
-```text
-erro de conexão
-```
-
----
-
-# 🧠 Conferir configuração do Atlas
-
-```powershell
-Get-Content config\atlas.yaml
-```
-
-A configuração atualmente possui:
-
-```yaml
-offline_first: true
-```
-
-Isso representa um **princípio arquitetural**, e não necessariamente o estado atual da internet.
-
-Portanto:
-
-```yaml
-offline_first: true
-```
-
-pode coexistir perfeitamente com:
-
-```text
-ATLAS ONLINE
-```
-
-A lógica é:
-
-```text
-Offline First ≠ Offline Always
-```
-
----
-
-# 🛠️ Comandos úteis do projeto
-
-### Entrar no projeto
-
-```powershell
-cd C:\Users\G2Y8\Documents\atlas
-```
-
-### Ativar ambiente virtual
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-### Conferir Python utilizado
-
-```powershell
-Get-Command python
-```
-
-Ou:
-
-```powershell
-python -c "import sys; print(sys.executable)"
-```
-
-Deve apontar para algo parecido com:
-
-```text
-C:\Users\G2Y8\Documents\atlas\.venv\Scripts\python.exe
-```
-
-### Conferir versão do Python
-
-```powershell
-python --version
-```
-
-### Conferir instalação do Atlas
-
-```powershell
-pip show atlas
-```
-
-### Reinstalar projeto em modo desenvolvimento
-
-Na raiz do projeto:
-
-```powershell
-pip install -e .
-```
-
-### Ver ajuda do Atlas
-
-```powershell
-atlas --help
-```
-
-Ou:
-
-```powershell
-python -m atlas --help
-```
-
-### Iniciar conversa
-
-```powershell
-atlas chat
-```
-
-### Executar testes
-
-```powershell
-python -m pytest
-```
-
-Se o `pytest` não estiver instalado:
-
-```powershell
-pip install pytest
-```
-
-Depois:
-
-```powershell
-python -m pytest
-```
-
-### Executar um teste específico
-
-Exemplo:
-
-```powershell
-python -m pytest tests\test_config.py -v
-```
-
-### Ver estrutura do projeto
-
-```powershell
-tree /F
-```
-
-Para salvar a estrutura em um arquivo:
-
-```powershell
-tree /F > estrutura_atlas.txt
-```
-
-### Ver alterações Git
-
-```powershell
-git status
-```
-
-### Ver arquivos modificados
-
-```powershell
-git diff
-```
-
-### Ver histórico recente
-
-```powershell
-git log --oneline -10
-```
-
-### Conferir branch atual
-
-```powershell
-git branch --show-current
-```
-
-### Conferir Ollama
-
-```powershell
+Set-Location C:\Users\G2Y7\Projetos\atlas\atlas-mvp
+py -3.11 --version
+ollama --version
 ollama list
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
+powershell -ExecutionPolicy Bypass -File .\scripts\start-mvp.ps1
 ```
 
-### Conferir se Ollama está respondendo
+O script cria `.venv-mvp`, instala dependências enterprise, verifica/baixa modelos ausentes, configura os bancos em `data/mvp`, cria o administrador inicial quando o banco não existe e inicia Uvicorn no loopback. Informe senha de pelo menos 12 caracteres e confirme. Não compartilhe a senha.
+
+Abra **http://127.0.0.1:8000**. Empresa `demo`, usuário `admin`, senha criada na inicialização. Para parar, Ctrl+C.
+
+### Reiniciar sem downloads
 
 ```powershell
-Invoke-RestMethod http://localhost:11434/api/tags
+powershell -ExecutionPolicy Bypass -File .\scripts\start-mvp.ps1 -Offline
 ```
 
-### Conferir processos Ollama
+Esse modo pressupõe dependências e modelos já instalados. Não bloqueia conexões externas por si só; a homologação air-gap ainda é necessária.
+
+### Sem espaço para Ollama
+
+Este pacote **não possui modo CLOUD nem DEMO independente do Ollama**. A página e os testes com componentes simulados não substituem inferência real. Para executar o MVP completo, provisionar os modelos em uma máquina adequada ou desenvolver um adaptador remoto em uma próxima revisão. Não baixar modelos se não houver espaço. A documentação não altera essa dependência.
+
+### Configuração principal
+
+| Variável | Uso |
+|---|---|
+| `OLLAMA_URL` | URL do runtime; script fixa loopback 11434 |
+| `ATLAS_ACCOUNT_DB` | `data/mvp/accounts.db` no script |
+| `ATLAS_KNOWLEDGE_DB` | `data/mvp/knowledge.db` no script |
+| `ATLAS_QDRANT` | Caminho local ou URL opcional |
+| `ATLAS_RERANKER_PATH` | Diretório local do cross-encoder |
+| `ATLAS_OCR` | `1` habilita OCR; requer Tesseract por+eng |
+| `ATLAS_POSTGRES_DSN` | DSN opcional de contas PostgreSQL |
+| `ATLAS_AUDIT_KEY_FILE` | Arquivo privado de chave HMAC (>=32 bytes) |
+| `ATLAS_OIDC_ISSUER`, `ATLAS_OIDC_AUDIENCE`, `ATLAS_OIDC_JWKS_URL`, `ATLAS_OIDC_BINDINGS_FILE` | Identidade externa opcional |
+
+O script MVP remove configurações de Qdrant, reranker, PostgreSQL e issuer OIDC para manter o perfil local. Configuração de modelo em `config/models.yaml`. Não versionar segredos.
+
+## 6. Demonstração
+
+1. Entrar na interface com a conta criada.
+2. Escolher `industrial`.
+3. Enviar `demo/manual-ficticio.txt` e aguardar indexação.
+4. Conferir o documento listado.
+5. Fazer as perguntas abaixo, abrir os trechos das fontes e comparar com o arquivo.
+6. Sair e verificar que consultas protegidas exigem nova autenticação.
+
+| Pergunta | Resultado esperado a partir do documento fictício |
+|---|---|
+| Qual o intervalo de inspeção visual? | 40 horas de operação |
+| Quando substituir o filtro? | 500 horas |
+| Qual formulário de manutenção? | FM-01 |
+| Qual a potência do equipamento? | Evidência documental insuficiente |
+
+As quatro respostas foram observadas em simulação industrial com vetores hashing e extrator determinístico, não com Qwen/BGE-M3 reais. O documento não contém instruções reais de manutenção. Se a resposta real divergir, registrar a falha, não alterar a expectativa para fazê-la passar.
+
+## 7. API
+
+Base `http://127.0.0.1:8000`; Swagger `/docs`; OpenAPI `/openapi.json`. Enviar `Authorization: Bearer <token>` nas rotas protegidas.
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| GET | `/` | Interface MVP |
+| GET | `/health` | Liveness, não prontidão do modelo |
+| POST | `/api/auth/login` | Login tenant/user/password |
+| POST | `/api/auth/logout` | Revogar sessão local |
+| GET | `/api/domains` | Domínios autorizados |
+| GET | `/api/documents/{domain}` | Listar documentos acessíveis |
+| DELETE | `/api/documents/{domain}/{doc}` | Excluir documento autorizado |
+| POST | `/api/knowledge/ingest` | Multipart: domain, roles, users opcional, file |
+| POST | `/api/chat` | JSON domain/question; resposta e citações |
+| GET/POST | `/api/admin/users` | Listar/criar contas do tenant |
+| DELETE | `/api/admin/users/{user}` | Desativar conta |
+| GET | `/api/admin/audit` | Eventos do tenant |
+| GET | `/metrics` | Métricas agregadas |
+
+Exemplo PowerShell após iniciar o serviço:
 
 ```powershell
-Get-Process ollama -ErrorAction SilentlyContinue
+$base = 'http://127.0.0.1:8000'
+$cred = Get-Credential -UserName admin -Message 'Senha local Atlas'
+$body = @{tenant='demo'; user=$cred.UserName; password=$cred.GetNetworkCredential().Password} | ConvertTo-Json
+$session = Invoke-RestMethod "$base/api/auth/login" -Method Post -ContentType 'application/json' -Body $body
+Remove-Variable body,cred
+$headers = @{Authorization="Bearer $($session.access_token)"}
+Invoke-RestMethod "$base/api/domains" -Headers $headers
+# Após indexar o manual pela interface:
+Invoke-RestMethod "$base/api/chat" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{domain='industrial';question='Quando substituir o filtro?'} | ConvertTo-Json)
+Invoke-RestMethod "$base/api/auth/logout" -Method Post -Headers $headers
+Remove-Variable session,headers
 ```
 
----
+## 8. Segurança e dados
 
-# 🚀 Inicialização rápida diária
+O servidor resolve tenant e papéis da conta, não de parâmetros arbitrários do cliente. ACL restringe domínio, papel e usuário quando configurado. O login tem limite local de dez tentativas por IP por minuto; não é proteção distribuída. Sessões locais expiram em uma hora. Auditoria HMAC é opcional e requer chave protegida e âncora externa para detectar truncamento. A interface mantém token em memória JavaScript.
 
-Na prática, para voltar a trabalhar no projeto:
+Limitações: HTTP loopback, sem TLS da API, criptografia em repouso não garantida, sem SSO/MFA homologados, sem validação abrangente de prompt injection, sem pentest ou teste de carga concluído. Não expor publicamente. Usar dados fictícios. Não confundir isolamento testado com garantia absoluta contra vazamento.
+
+Persistência: contas/sessões/auditoria em `data/mvp/accounts.db`, catálogo/chunks em `data/mvp/knowledge.db`. Outros módulos do núcleo podem manter dados próprios. Para cópia local, parar a aplicação e copiar o diretório de dados completo e configurações necessárias para destino protegido. Testar restauração em ambiente separado; não apagar bancos para solucionar falhas sem backup. Não há migração automática de catálogos antigos.
+
+## 9. Infraestrutura
+
+| Perfil | Componentes | Estado |
+|---|---|---|
+| MVP Local | FastAPI, HTML, SQLite, Ollama | Fluxo simulado aprovado; IA real pendente |
+| Standard proposto | Docker Compose, Qdrant, Ollama, Prometheus, React | Componentes presentes; integração real pendente |
+| Enterprise proposto | PostgreSQL contas, Keycloak/OIDC, Grafana, TLS, backup | Overlay experimental; homologação pendente |
+| Mini/robótica | Núcleo original e módulos de hardware | Código preservado; hardware não homologado |
+
+Arquivos: `Dockerfile`, `docker-compose.yml`, `deploy/090/compose.yml`, `deploy/090/backup.sh`, `deploy/090/restore.sh`, `config/prometheus080.yml`. O Compose serve API de plataforma, não necessariamente a página HTML MVP. O frontend React é executado separadamente. O overlay exige configuração de credenciais e certificados; PostgreSQL não substitui todo o catálogo SQLite. Backup fornecido cobre PostgreSQL, não recuperação integral.
+
+Validação inicial de configuração (não equivale a executar serviços):
 
 ```powershell
-cd C:\Users\G2Y8\Documents\atlas
-.\.venv\Scripts\Activate.ps1
-atlas chat
+docker compose config
+docker compose -f docker-compose.yml -f deploy/090/compose.yml config
 ```
 
-Ou tudo de uma vez:
+Para ambiente desconectado, preparar imagens, dependências e pesos em ambiente conectado, transferir com verificação de integridade e testar rede bloqueada. Offline-first não significa build offline nem proteção automática contra engenharia reversa. vLLM, alta disponibilidade, SSO/LDAP/MFA completos e proteção de distribuição são propostas, não entregas do MVP.
+
+## 10. Testes e evidências
+
+Execução registrada: **223 aprovados, 0 falhas reportadas, 2,87 s; 3.301 instruções, 552 não cobertas, 2.749 cobertas (83,28%)**. O relatório arredonda para 83%. Taxa de aprovação de 100% da suíte não é cobertura de 100% nem certificação de segurança.
+
+| Evidência | Resultado |
+|---|---|
+| `evidence/pytest_mvp.log` e `evidence/mvp-reteste.log` | Suíte local |
+| `tests/test_mvp_web.py` | TestClient, SQLite real, embeddings e resposta simulados |
+| `tests/test_consolidation.py` | Isolamento dos 13 perfis com embeddings simulados e cadeia de auditoria |
+| `evidence/mvp-simulacao.log` e `evidence/mvp-simulacao.py` | Fluxo industrial determinístico, três respostas e uma ausência de evidência |
+| `evidence/mvp-browser.log` | Tentativa de navegador bloqueada pelo ambiente |
+
+Reproduzir testes em ambiente de desenvolvimento:
 
 ```powershell
-cd C:\Users\G2Y8\Documents\atlas; .\.venv\Scripts\Activate.ps1; atlas chat
+py -3.11 -m venv .venv-test
+.\.venv-test\Scripts\python.exe -m pip install -e '.[dev,enterprise,vector,reranker,hardening]'
+.\.venv-test\Scripts\python.exe -m pytest -q --cov=atlas --cov-report=term-missing --cov-fail-under=80
 ```
 
----
+Instalação exige acesso aos pacotes ou cache local. O limiar de 80% é o gate histórico, não a meta futura de 100%. Para medir branches adicionalmente, usar `--cov-branch`; não há resultado de branches homologado. `scripts/homologation.ps1` executa regressão e smoke check de Compose, não todos os gates. Os logs são evidências históricas, não nova execução desta revisão documental.
 
-# 🌐 Inicialização rápida ONLINE
-
-```powershell
-cd C:\Users\G2Y8\Documents\atlas
-.\.venv\Scripts\Activate.ps1
-Disable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-atlas chat
-```
-
----
-
-# 📴 Inicialização rápida OFFLINE
-
-```powershell
-cd C:\Users\G2Y8\Documents\atlas
-.\.venv\Scripts\Activate.ps1
-Enable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-atlas chat
-```
-
----
-
-# 💡 Melhoria futura
-
-Hoje será necessário lembrar destes comandos:
-
-```powershell
-Enable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-```
-
-e:
-
-```powershell
-Disable-NetFirewallRule -DisplayName "ATLAS - Internet OFF"
-```
-
-Mais para frente, esses comandos poderão ser transformados em comandos próprios do Atlas:
+## 11. Estrutura e evolução
 
 ```text
-atlas online
-atlas offline
-atlas network
-atlas chat
-atlas status
+atlas/
+├── README.md                  # Este guia consolidado
+├── README_ORIGINAL.md         # Visão original preservada
+├── README_MVP.md              # Guia original do MVP
+├── CHANGELOG.md
+├── config/                    # Identidade, runtime e configuração
+├── src/atlas/
+│   ├── agent/ core/ mosaic/   # Núcleo cognitivo
+│   ├── identity/ memory/      # Identidade e memória
+│   ├── models/                # Model Router e runtime
+│   ├── knowledge/             # Ingestão, índice e RAG
+│   ├── domains/               # Registro de domínios
+│   ├── interfaces/            # APIs e interface MVP
+│   ├── security/              # Contas, políticas, OIDC e auditoria
+│   └── robotics/ hardware/    # Integração física
+├── integrations/atlas-web/frontend/
+├── robotics/                  # Atlas Mini
+├── deploy/090/                # Infraestrutura experimental
+├── demo/                      # Manual fictício
+├── scripts/                   # Inicialização e smoke checks
+├── tests/                     # Regressão e integração local
+├── evidence/                  # Logs e evidências
+└── docs/                      # Arquitetura, constituição e roadmap
 ```
 
-A experiência poderá ficar assim:
+| Versão | Evolução |
+|---|---|
+| 0.6.0 | Correções runtime/SQLite, RAG híbrido, parsers, API e React |
+| 0.7.0 | 13 domínios, catálogo, ACL, Qdrant e OCR opcionais |
+| 0.8.0 | Contas, sessões, administração, auditoria e métricas |
+| 0.9.0 | PostgreSQL, OIDC, resiliência e overlay de infraestrutura |
+| 1.0.0-rc.1 | Configuração OIDC, bootstrap coerente, regressão |
+| RC1 consolidada | Auditoria HMAC opcional, resiliência de embeddings, isolamento parametrizado |
+| MVP Local | HTML integrado, script Windows e teste do fluxo demonstrativo |
 
-```text
-PS> atlas online
-🌐 ATLAS ONLINE
+Versão interna `1.0.0-rc.1` (normalizada em Python para `1.0.0rc1`). Esta revisão altera documentação e acrescenta evidências, não altera código ou versão. A reconciliação com a branch main não foi realizada.
 
-PS> atlas chat
-🤖 ATLAS iniciado.
+Documentação complementar: [0.6](README_060.md), [0.7](README_070.md), [0.8](README_080.md), [0.9](README_090.md), [RC1](README_RC1.md), [MVP](README_MVP.md), [gates consolidados](QUALITY_GATES_CONSOLIDATION.md), [constituição](docs/constitution/), [arquitetura](docs/architecture/), [roadmap original](docs/roadmap/).
 
-PS> atlas offline
-📴 ATLAS OFFLINE
-```
+## 12. Roadmap e critérios de aceite
 
-# 🧠 ATLAS.IA
+Prioridade imediata: demonstração funcional com IA real, sem exigir infraestrutura Enterprise. Para máquinas sem espaço, propor modo CLOUD com provedor configurável e dados sintéticos, e modo DEMO explicitamente identificado como simulação. Manter modo LOCAL como opção privada. Nenhum desses novos modos foi implementado nesta revisão.
 
-### Humanidade + Inteligência + Conhecimento + Máquinas
+| Gate futuro | Critério verificável | Estado |
+|---|---|---|
+| HTTP Ollama | Contrato real simulado, erros e timeout | Matriz completa pendente |
+| BGE-M3 / Qwen | Modelos reais e respostas verificadas | Pendente |
+| 13 domínios | 10 perguntas por domínio, 130 cenários, fontes e ausência de evidência | Pendente; não confundir com 13 testes de isolamento |
+| Segurança | Cross-tenant, ACL, prompt injection, testes negativos | Parcial |
+| Navegador/Windows | Login, upload, consulta e logout reais | Pendente |
+| Offline | Bloqueio explícito de rede e operação após provisionamento | Pendente |
+| Persistência | Reinicialização e restauração verificadas | Parcial |
+| Cobertura | Meta de 100% de linhas e avaliação de branches | 83,28% de linhas registrada |
+| Enterprise | PostgreSQL, Qdrant, SSO, TLS, backup, carga e observabilidade | Parcial/pendente |
+| Release | Revisão de equipe, reconciliação main, evidências e aceite | Pendente |
 
-**Knowledge survives.**
+Proposta de piloto: começar por indústria com documentos sintéticos, medir qualidade de resposta, referências corretas, latência e isolamento; ampliar aos demais setores após validação. Metas e SLAs comerciais devem ser acordados com clientes. Não publicar como versão estável antes dos critérios de aceite.
 
-**Technology evolves.**
+## 13. Solução de problemas
 
-**Humans learn.**
+| Sintoma | Verificação |
+|---|---|
+| `py -3.11` não encontrado | Instalar Python 3.11 ou ajustar o ambiente conforme política local |
+| Ollama indisponível / HTTP 503 | Conferir serviço, `/api/tags`, modelos e espaço |
+| Falha em `-Offline` | Verificar dependências e modelos previamente instalados |
+| HTTP 401 | Credenciais, expiração ou sessão revogada |
+| HTTP 403 | Domínio/papel/ACL não autorizado |
+| HTTP 413 | Arquivo excede 10 MiB |
+| HTTP 422 | Formato, domínio, documento ou parâmetros inválidos |
+| HTTP 429 | Limite local de login; aguardar janela de um minuto |
+| PDF sem texto | OCR opcional e Tesseract; verificar qualidade da extração |
+| Resposta incorreta | Conferir fontes, domínio e documento; registrar falha de avaliação |
+| Porta 8000 ocupada | Identificar processo e ajustar porta conscientemente |
+| Banco existente sem acesso | Preservar dados; revisar conta e procedimento de recuperação |
 
-**Identity continues.**
+---
 
-<br>
-
-`ATLAS.IA · September 2026 · FOUNDATION`
-
-</div>
-## Evolution runtime (0.3.0-dev)
-
-Atlas now includes an integrated bounded agent foundation: Mosaic planning, ranked local memory retrieval, hybrid local knowledge retrieval with citations, model execution, evaluation/retry tracing, policy-governed tools, capability discovery, and an MCP integration contract. See `docs/architecture/EVOLUTION_10_TARGET.md` for the completion criteria and remaining external gates.
+**Atlas IA — candidato de demonstração.** A documentação distingue implementação, simulação, homologação e proposta. O objetivo é evoluir uma base comum sem prometer capacidades ainda não demonstradas.

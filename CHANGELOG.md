@@ -15,3 +15,9 @@
 
 ## 0.9.0 Candidate
 - Adaptador PostgreSQL de contas, resolver OIDC, primitivas de resiliência e auditoria, overlay de infraestrutura e testes. Homologação pendente.
+
+## 1.0.0-rc.1
+- Configuração OIDC opcional com associação explícita a contas locais ativas.
+- Bootstrap de contas alinhado ao backend PostgreSQL configurado.
+- Logout OIDC encaminhado ao provedor, sem falsa revogação local.
+- Documentação de homologação e testes de regressão.

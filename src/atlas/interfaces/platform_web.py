@@ -23,6 +23,13 @@ def create_app(engine=None,core=None,store=None,oidc=None):
         from atlas.security.postgres090 import PostgresAccounts
         store=PostgresAccounts(os.environ["ATLAS_POSTGRES_DSN"])
     store=store or Accounts(os.getenv('ATLAS_ACCOUNT_DB','data/platform080/accounts.db'))
+    if os.getenv("ATLAS_AUDIT_KEY_FILE"):
+        from pathlib import Path
+        from atlas.security.audit_release import AuditedAccounts
+        store = AuditedAccounts(store, Path(os.environ["ATLAS_AUDIT_KEY_FILE"]).read_bytes())
+    if oidc is None:
+        from atlas.security.release_identity import configured_oidc
+        oidc = configured_oidc(store)
     def resolve(token):
         if oidc is not None and token.count(".")==2:
             t,u,d,r=oidc(token)
@@ -30,7 +37,7 @@ def create_app(engine=None,core=None,store=None,oidc=None):
             t,u,d,r=store.resolve(token)
         return UserPrincipal(t,d,r,u)
     app=create_legacy(engine,core,accounts={},resolver=resolve)
-    app.title='Atlas Enterprise Platform';app.version='0.9.0'
+    app.title='Atlas Enterprise Platform';app.version='1.0.0-rc.1'
     metrics=Counter();lock=Lock(); attempts={}
     def identity(auth,admin=False):
         try:
@@ -73,7 +80,10 @@ def create_app(engine=None,core=None,store=None,oidc=None):
         return {'access_token':token,'token_type':'bearer','expires_in':3600}
     @app.post('/api/auth/logout')
     def logout(authorization:str|None=Header(None)):
-        p=identity(authorization);store.revoke(authorization[7:]);store.record(p.tenant,p.user,'logout','200');return {'ok':True}
+        p=identity(authorization)
+        if oidc is not None and authorization[7:].count('.')==2:
+            raise HTTPException(409,'End OIDC session at identity provider')
+        store.revoke(authorization[7:]);store.record(p.tenant,p.user,'logout','200');return {'ok':True}
     @app.get('/api/admin/users')
     def users(authorization:str|None=Header(None)):
         return store.users(identity(authorization,True).tenant)

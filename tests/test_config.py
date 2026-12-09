@@ -11,7 +11,7 @@ class TestAtlasConfig(unittest.TestCase):
         config = load_config()
 
         self.assertEqual(config.atlas.name, "Atlas")
-        self.assertEqual(config.atlas.version, "0.9.0")
+        self.assertEqual(config.atlas.version, "1.0.0-rc.1")
 
         self.assertTrue(config.runtime.offline_first)
         self.assertEqual(config.runtime.environment, "development")

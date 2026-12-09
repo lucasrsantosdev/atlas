@@ -9,6 +9,8 @@ from atlas.__main__ import build_atlas
 from atlas.knowledge.enterprise import Principal, OllamaEmbeddings, CrossEncoderReranker
 from atlas.knowledge.multidomain import MultiDomainKnowledge, QdrantVectors
 from atlas.models.runtime import ModelRuntimeError
+from atlas.security.hardening090 import CircuitOpen
+from starlette.concurrency import run_in_threadpool
 
 @dataclass(frozen=True)
 class UserPrincipal(Principal):
@@ -24,7 +26,7 @@ def create_app(engine=None,core=None,accounts=None, resolver=None):
     if engine is None:
         vectors=QdrantVectors(os.environ['ATLAS_QDRANT']) if os.getenv('ATLAS_QDRANT') else None
         reranker=CrossEncoderReranker(os.environ['ATLAS_RERANKER_PATH']) if os.getenv('ATLAS_RERANKER_PATH') else None
-        engine=MultiDomainKnowledge('data/enterprise070/knowledge.db',OllamaEmbeddings(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')),reranker,vectors,os.getenv('ATLAS_OCR')=='1')
+        engine=MultiDomainKnowledge(os.getenv('ATLAS_KNOWLEDGE_DB','data/enterprise070/knowledge.db'),OllamaEmbeddings(os.getenv('OLLAMA_URL','http://127.0.0.1:11434')),reranker,vectors,os.getenv('ATLAS_OCR')=='1')
     def principal(auth):
         if auth and auth.startswith('Bearer '):
             if resolver is not None:
@@ -38,7 +40,7 @@ def create_app(engine=None,core=None,accounts=None, resolver=None):
         try:return fn(*args)
         except PermissionError:raise HTTPException(403,'Forbidden')
         except ValueError:raise HTTPException(422,'Invalid request or document; check domain and format')
-        except (OSError,ModelRuntimeError):raise HTTPException(503,'Local service unavailable')
+        except (OSError,ModelRuntimeError,CircuitOpen):raise HTTPException(503,'Local service unavailable')
     @app.get('/health')
     def health():return {'status':'alive'}
     @app.get('/api/domains')
@@ -54,7 +56,7 @@ def create_app(engine=None,core=None,accounts=None, resolver=None):
     async def ingest(domain:str=Form(...),roles:str=Form(...),users:str=Form(''),file:UploadFile=File(...),authorization:str|None=Header(None)):
         p=principal(authorization);data=await file.read(10*1024*1024+1)
         if len(data)>10*1024*1024:raise HTTPException(413,'File too large')
-        return {'chunks':call(engine.ingest,p,domain,file.filename or 'file',data,roles.split(','),users.split(',') if users else [])}
+        return {'chunks':await run_in_threadpool(call,engine.ingest,p,domain,file.filename or 'file',data,roles.split(','),users.split(',') if users else [])}
     @app.post('/api/chat')
     def chat(q:Question,authorization:str|None=Header(None)):
         return call(engine.answer,principal(authorization),q.domain,q.question,core or build_atlas())

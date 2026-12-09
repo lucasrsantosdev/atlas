@@ -9,6 +9,11 @@ def main():
     parser=argparse.ArgumentParser();parser.add_argument('tenant');parser.add_argument('user');args=parser.parse_args()
     password=getpass.getpass('Password (12+ characters): ')
     if password!=getpass.getpass('Repeat password: '):raise SystemExit('Passwords differ')
-    Accounts(os.getenv('ATLAS_ACCOUNT_DB','data/platform080/accounts.db')).create(args.tenant,args.user,password,DOMAINS,ROLES)
+    if os.getenv('ATLAS_POSTGRES_DSN'):
+        from atlas.security.postgres090 import PostgresAccounts
+        store = PostgresAccounts(os.environ['ATLAS_POSTGRES_DSN'])
+    else:
+        store = Accounts(os.getenv('ATLAS_ACCOUNT_DB','data/platform080/accounts.db'))
+    store.create(args.tenant,args.user,password,DOMAINS,ROLES)
 
 if __name__=='__main__':main()
