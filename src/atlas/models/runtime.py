@@ -34,9 +34,34 @@ class OllamaRuntime(ModelRuntime):
     def health(self):
         try:self._request('/api/tags');return RuntimeHealth(True,self.provider,'Ollama disponível.')
         except ModelRuntimeError as e:return RuntimeHealth(False,self.provider,str(e))
-    def generate(self,model,prompt,*,system_prompt=None):
-        payload={'model':model,'prompt':prompt,'stream':False};
-        if system_prompt:payload['system']=system_prompt
-        d=self._request('/api/generate',payload);response=str(d.get('response','')).strip()
-        if not response:raise ModelRuntimeError('Ollama retornou resposta vazia.')
-        return GenerationResult(model,response,self.provider,d.get('prompt_eval_count'),d.get('eval_count'))
+    def generate(self, model, prompt, *, system_prompt=None):
+        payload = {
+            'model': model,
+            'prompt': prompt,
+            'stream': False,
+            'options': {
+                'temperature': 0.0,
+                'num_ctx': 4096,
+                'num_predict': 256,
+                'seed': 42,
+            },
+        }
+
+        if system_prompt:
+            payload['system'] = system_prompt
+
+        d = self._request('/api/generate', payload)
+        response = str(d.get('response', '')).strip()
+
+        if not response:
+            raise ModelRuntimeError(
+                'Ollama retornou resposta vazia.'
+            )
+
+        return GenerationResult(
+            model,
+            response,
+            self.provider,
+            d.get('prompt_eval_count'),
+            d.get('eval_count'),
+        )
