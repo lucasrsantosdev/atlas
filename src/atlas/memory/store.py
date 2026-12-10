@@ -1,4 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
+from atlas.paths import data_root
 
 import json
 from dataclasses import asdict
@@ -43,7 +45,7 @@ class JsonlMemoryStore:
     @staticmethod
     def _default_root() -> Path:
         return (
-            Path(__file__).resolve().parents[3]
+            data_root()
             / "memory"
         )
 
@@ -296,6 +298,7 @@ class JsonlMemoryStore:
             if clean_query in record.content.casefold()
         ]
 
+        matches.reverse()
         matches.sort(
             key=lambda record: record.created_at,
             reverse=True,
@@ -356,6 +359,7 @@ class JsonlMemoryStore:
             if matched:
                 matches.append(record)
 
+        matches.reverse()
         matches.sort(
             key=lambda record: record.created_at,
             reverse=True,
@@ -381,6 +385,8 @@ class JsonlMemoryStore:
             else self.load_everything()
         )
 
+        # Prefer the latest appended record on timestamp ties.
+        records.reverse()
         records.sort(
             key=lambda record: record.created_at,
             reverse=True,

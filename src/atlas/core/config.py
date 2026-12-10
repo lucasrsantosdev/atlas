@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from atlas.paths import resource_root
+
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,7 +53,7 @@ def _project_root() -> Path:
             config.py
     """
 
-    return Path(__file__).resolve().parents[3]
+    return resource_root()
 
 
 def default_config_path() -> Path:
