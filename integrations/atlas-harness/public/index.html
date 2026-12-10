@@ -73,7 +73,7 @@
                 <button id="mode-agent" class="mode-option" role="tab" aria-selected="false">Agente</button>
               </div>
               <span class="control-divider"></span>
-              <label class="control-select" id="domain-control"><span>Domínio</span><select id="domain-select" aria-label="Domínio do agente"><option value="all">Código + Web</option><option value="coding">Só código</option><option value="web">Só Web e navegador</option></select></label>
+              <label class="control-select" id="domain-control"><span>Domínio</span><select id="domain-select" aria-label="Domínio do agente"><option value="all">Código + Web</option><option value="coding">Só código</option><option value="web">Só Web e navegador</option><option value="terminal-media">Terminal + imagem (2 ferramentas)</option></select></label>
               <label class="control-select" id="approval-control"><span>Aprovação</span><select id="approval-select" aria-label="Modo de aprovação"><option value="selective">Só o necessário</option><option value="each">Perguntar em cada ação</option><option value="auto">Aprovar tudo</option></select></label>
               <label class="cycles-control" id="cycles-control"><span>Ciclos</span><input id="cycles-input" type="number" min="1" max="200" value="25" aria-label="Limite de ciclos"></label>
             </div>
@@ -101,14 +101,14 @@
       <div class="modal-header"><div><span class="modal-kicker">ATLAS LOCAL</span><h2 id="settings-modal-title">Configurações</h2></div><button class="icon-button modal-close" data-close="settings-modal-backdrop">×</button></div>
       <div class="settings-grid">
         <label class="field-label full-width">Endereço do Ollama<input id="setting-ollama-url" placeholder="http://localhost:11434"></label>
-        <label class="field-label">Janela do modelo<input id="setting-num-ctx" type="number" min="512" step="1024"></label>
+        <label class="field-label">Janela-alvo do Ollama (tokens)<input id="setting-num-ctx" type="number" min="512" step="1024"></label>
         <label class="field-label">Compactar a partir de tokens<input id="setting-compact" type="number" min="512" step="1024"></label>
         <label class="field-label">Ciclos padrão do agente<input id="setting-cycles" type="number" min="1" max="200"></label>
-        <label class="field-label">Máximo de saída<input id="setting-output" type="number" min="128" max="32000" step="128"></label>
         <label class="field-label full-width">Temperatura<input id="setting-temperature" type="number" min="0" max="2" step="0.1"></label>
         <label class="toggle-field full-width"><input id="setting-internet" type="checkbox"><span><strong>Permitir acesso à internet</strong><small>Desative para remover pesquisa web e bloquear navegação externa. O Ollama deve estar neste computador; tarefas em andamento serão paradas.</small></span></label>
+        <label class="toggle-field full-width"><input id="setting-resend-thinking" type="checkbox"><span><strong>Reenviar blocos thinking entre inferências</strong><small>Desmarque para retirar blocos thinking do contexto enviado nas próximas chamadas. O histórico salvo permanece intacto. Ativado por padrão.</small></span></label>
       </div>
-      <p class="settings-note">O limite de ciclos por tarefa pode ser ajustado diretamente na barra de conversa. O padrão é 25.</p>
+      <p class="settings-note">A janela configurada é enviada ao Ollama em cada inferência. A geração usa <code>num_predict: -1</code>, sem teto fixo de saída; ela ainda fica limitada pela janela de contexto e pelos ciclos e tokens totais da tarefa. Confira o contexto carregado com <code>ollama ps</code>. O limite de ciclos pode ser ajustado na barra da conversa; o padrão é 25.</p>
       <div class="modal-error" id="settings-error"></div>
       <div class="modal-actions"><button class="secondary-button" data-close="settings-modal-backdrop">Cancelar</button><button class="primary-button" id="save-settings">Salvar ajustes</button></div>
     </section>

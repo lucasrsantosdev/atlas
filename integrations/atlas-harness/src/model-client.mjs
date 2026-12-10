@@ -1,156 +1,224 @@
-const API_VERSION = '2023-06-01';
+import { randomUUID } from 'node:crypto';
+import { Agent } from 'undici';
 
-function parseSseFrame(frame) {
-  let eventName = '';
-  const data = [];
-  for (const rawLine of frame.split('\n')) {
-    const line = rawLine.replace(/\r$/, '');
-    if (!line || line.startsWith(':')) continue;
-    const separator = line.indexOf(':');
-    const field = separator < 0 ? line : line.slice(0, separator);
-    const value = separator < 0 ? '' : line.slice(separator + 1).replace(/^ /, '');
-    if (field === 'event') eventName = value;
-    else if (field === 'data') data.push(value);
-  }
-  if (!data.length) return null;
-  const payload = JSON.parse(data.join('\n'));
-  if (!payload.type && eventName) payload.type = eventName;
-  return payload;
+function plainText(value) {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return JSON.stringify(value ?? '');
+  return value.map(block => block?.type === 'text' ? block.text || '' : '').filter(Boolean).join('\n');
 }
 
-async function readMessageStream(response, { onStream, requestStartedAt, headersAt }) {
+function toOllamaMessages(system, messages = []) {
+  const result = [];
+  const toolNames = new Map();
+  if (system) result.push({ role: 'system', content: system });
+
+  for (const message of messages) {
+    const blocks = Array.isArray(message.content) ? message.content : [{ type: 'text', text: String(message.content || '') }];
+    if (message.role === 'assistant') {
+      const text = blocks.filter(block => block?.type === 'text').map(block => block.text || '').join('\n');
+      const thinking = blocks.filter(block => block?.type === 'thinking').map(block => block.thinking || '').join('\n');
+      const toolCalls = blocks.filter(block => block?.type === 'tool_use').map(block => {
+        toolNames.set(block.id, block.name);
+        return { function: { name: block.name, arguments: block.input && typeof block.input === 'object' ? block.input : {} } };
+      });
+      if (text || thinking || toolCalls.length) result.push({ role: 'assistant', content: text, ...(thinking ? { thinking } : {}), ...(toolCalls.length ? { tool_calls: toolCalls } : {}) });
+      continue;
+    }
+
+    let text = '';
+    let images = [];
+    const flushUser = () => {
+      if (text || images.length) result.push({ role: 'user', content: text, ...(images.length ? { images } : {}) });
+      text = '';
+      images = [];
+    };
+    for (const block of blocks) {
+      if (block?.type === 'text') text += `${text ? '\n' : ''}${block.text || ''}`;
+      else if (block?.type === 'image' && block.source?.type === 'base64' && block.source.data) images.push(block.source.data);
+      else if (block?.type === 'tool_result') {
+        flushUser();
+        const name = toolNames.get(block.tool_use_id);
+        const resultBlocks = Array.isArray(block.content) ? block.content : [];
+        const resultImages = resultBlocks.filter(item => item?.type === 'image' && item.source?.type === 'base64' && item.source.data).map(item => item.source.data);
+        const resultText = plainText(block.content);
+        if (name) result.push({ role: 'tool', tool_name: name, content: `${block.is_error ? 'Tool error: ' : ''}${resultText}${resultImages.length ? ' Image content follows in a separate user message.' : ''}` });
+        else result.push({ role: 'user', content: `Tool result: ${plainText(block.content)}` });
+        if (resultImages.length) result.push({ role: 'user', content: 'Image content returned by the previous tool call.', images: resultImages });
+      }
+    }
+    flushUser();
+  }
+  return result;
+}
+
+function normalizeOllamaResponse(payload, requestStartedAt, firstTextAt = null) {
+  const message = payload?.message || {};
+  const content = [];
+  if (message.thinking) content.push({ type: 'thinking', thinking: message.thinking });
+  if (message.content) content.push({ type: 'text', text: message.content });
+  const toolCalls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+  for (const call of toolCalls) {
+    const fn = call.function || {};
+    let input = fn.arguments ?? {};
+    if (typeof input === 'string') {
+      try { input = input.trim() ? JSON.parse(input) : {}; } catch { input = null; }
+    }
+    content.push({ type: 'tool_use', id: call.id || `ollama_${randomUUID()}`, name: fn.name || '', input });
+  }
+  const doneReason = String(payload?.done_reason || '').toLowerCase();
+  const stop_reason = doneReason === 'length' || doneReason === 'max_tokens'
+    ? 'max_tokens'
+    : toolCalls.length ? 'tool_use' : 'end_turn';
+  return {
+    id: payload?.id || `ollama_${randomUUID()}`,
+    type: 'message', role: 'assistant', model: payload?.model,
+    content, stop_reason,
+    usage: { input_tokens: Number(payload?.prompt_eval_count || 0), output_tokens: Number(payload?.eval_count || 0) },
+    streamTimings: { headersMs: null, firstTextMs: firstTextAt === null ? null : firstTextAt - requestStartedAt, durationMs: Date.now() - requestStartedAt },
+  };
+}
+
+async function readOllamaChatStream(response, { onStream, requestStartedAt, headersAt }) {
   if (!response.body) throw new Error('Ollama returned an empty streaming response.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
-  let message = {};
-  let usage = {};
-  let stopped = false;
+  let payload = {};
+  let done = false;
   let firstTextAt = null;
-  const blocks = new Map();
-  const partialInputs = new Map();
-
-  const processFrame = frame => {
-    const event = parseSseFrame(frame);
-    if (!event) return;
-    if (event.type === 'error') {
-      const detail = event.error?.message || event.message || 'Ollama reported a streaming error.';
-      throw new Error(detail);
-    }
-    if (event.type === 'message_start') {
-      message = { ...(event.message || {}) };
-      usage = { ...(event.message?.usage || {}) };
-      return;
-    }
-    if (event.type === 'content_block_start') {
-      const block = { ...(event.content_block || {}) };
-      if (block.type === 'text') block.text ||= '';
-      if (block.type === 'thinking') block.thinking ||= '';
-      if (block.type === 'tool_use') {
-        block.input ??= {};
-        partialInputs.set(event.index, '');
+  let fullContent = '';
+  let fullThinking = '';
+  const toolCalls = new Map();
+  const processLine = line => {
+    if (!line.trim()) return;
+    const chunk = JSON.parse(line);
+    if (chunk.error) throw new Error(String(chunk.error));
+    if (chunk.message) {
+      payload.model = chunk.model || payload.model;
+      payload.message ||= { role: chunk.message.role || 'assistant', content: '', thinking: '' };
+      if (chunk.message.content) {
+        fullContent += chunk.message.content;
+        firstTextAt ??= Date.now();
+        onStream?.({ type: 'text_delta', text: chunk.message.content });
       }
-      blocks.set(event.index, block);
-      return;
-    }
-    if (event.type === 'content_block_delta') {
-      const block = blocks.get(event.index);
-      if (!block) throw new Error(`Ollama streamed a delta for unknown content block ${event.index}.`);
-      if (event.delta?.type === 'text_delta') {
-        block.text = `${block.text || ''}${event.delta.text || ''}`;
-        const text = event.delta.text || '';
-        if (text) {
-          firstTextAt ??= Date.now();
-          onStream?.({ type: 'text_delta', text, index: event.index });
-        }
-      } else if (event.delta?.type === 'thinking_delta') {
-        block.thinking = `${block.thinking || ''}${event.delta.thinking || ''}`;
-        onStream?.({ type: 'thinking_delta', index: event.index });
-      } else if (event.delta?.type === 'input_json_delta' && block.type === 'tool_use') {
-        partialInputs.set(event.index, `${partialInputs.get(event.index) || ''}${event.delta.partial_json || ''}`);
-      } else if (event.delta?.type === 'signature_delta' && block.type === 'thinking') {
-        block.signature = `${block.signature || ''}${event.delta.signature || ''}`;
+      if (chunk.message.thinking) fullThinking += chunk.message.thinking;
+      for (const [index, call] of (chunk.message.tool_calls || []).entries()) {
+        const key = call.index ?? index;
+        const previous = toolCalls.get(key);
+        const previousArgs = previous?.function?.arguments;
+        const nextArgs = call.function?.arguments;
+        const argumentsValue = typeof previousArgs === 'string' && typeof nextArgs === 'string'
+          ? (nextArgs.startsWith(previousArgs) ? nextArgs : `${previousArgs}${nextArgs}`)
+          : nextArgs ?? previousArgs;
+        toolCalls.set(key, {
+          ...previous,
+          ...call,
+          function: { ...(previous?.function || {}), ...(call.function || {}), ...(argumentsValue !== undefined ? { arguments: argumentsValue } : {}) },
+        });
       }
-      return;
     }
-    if (event.type === 'message_delta') {
-      message.stop_reason = event.delta?.stop_reason ?? message.stop_reason ?? null;
-      message.stop_sequence = event.delta?.stop_sequence ?? message.stop_sequence ?? null;
-      usage = { ...usage, ...(event.usage || {}) };
-      return;
+    if (chunk.done) {
+      done = true;
+      payload = { ...payload, ...chunk };
     }
-    if (event.type === 'message_stop') stopped = true;
   };
-
   try {
     while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
-      let boundary = buffer.indexOf('\n\n');
-      while (boundary >= 0) {
-        processFrame(buffer.slice(0, boundary));
-        buffer = buffer.slice(boundary + 2);
-        boundary = buffer.indexOf('\n\n');
+      const { value, done: ended } = await reader.read();
+      if (ended) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newline = buffer.indexOf('\n');
+      while (newline >= 0) {
+        processLine(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        newline = buffer.indexOf('\n');
       }
     }
-    buffer += decoder.decode().replace(/\r\n/g, '\n');
-    if (buffer.trim()) processFrame(buffer);
+    buffer += decoder.decode();
+    if (buffer.trim()) processLine(buffer);
   } catch (error) {
     await reader.cancel(error).catch(() => {});
     throw error;
-  } finally {
-    reader.releaseLock();
-  }
-
-  if (!stopped) throw new Error('Ollama streaming response ended before message_stop; partial content and tool calls were discarded.');
-  for (const [index, partialJson] of partialInputs) {
-    if (!partialJson) continue;
-    const block = blocks.get(index);
-    try { block.input = JSON.parse(partialJson); }
-    catch { throw new Error(`Ollama returned incomplete JSON for streamed tool call ${block?.name || index}; no tool was executed.`); }
-  }
-  const content = [...blocks.entries()].sort(([left], [right]) => left - right).map(([, block]) => block);
-  return {
-    ...message,
-    type: message.type || 'message',
-    role: message.role || 'assistant',
-    content,
-    usage,
-    streamTimings: {
-      headersMs: headersAt - requestStartedAt,
-      firstTextMs: firstTextAt === null ? null : firstTextAt - requestStartedAt,
-      durationMs: Date.now() - requestStartedAt,
-    },
+  } finally { reader.releaseLock(); }
+  if (!done) throw new Error('Ollama chat stream ended before the final done event; partial tool calls were discarded.');
+  payload.message = {
+    role: payload.message?.role || 'assistant',
+    content: fullContent,
+    thinking: fullThinking,
+    ...(toolCalls.size ? { tool_calls: [...toolCalls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call) } : {}),
   };
+  const result = normalizeOllamaResponse(payload, requestStartedAt, firstTextAt);
+  result.streamTimings.headersMs = headersAt - requestStartedAt;
+  return result;
 }
 
-export class OllamaMessagesClient {
-  constructor({ baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434', fetchImpl = fetch } = {}) {
+export class OllamaChatClient {
+  constructor({ baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434', fetchImpl = fetch, dispatcher } = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.fetchImpl = fetchImpl;
+    this.dispatcher = dispatcher ?? (fetchImpl === fetch ? new Agent({ headersTimeout: 0, bodyTimeout: 0 }) : undefined);
   }
 
-  async createMessage({ model, maxTokens, system, messages, tools, temperature = 0.2, signal, stream = false, onStream }) {
+  async getModelContextLimit(model, signal) {
+    try {
+      const timeout = AbortSignal.timeout(1_500);
+      const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const response = await this.fetchImpl(`${this.baseUrl}/api/show`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model }),
+        signal: requestSignal,
+      });
+      if (!response.ok) return null;
+      const info = (await response.json())?.model_info || {};
+      const architecture = info['general.architecture'];
+      const architectureLimit = architecture ? Number(info[`${architecture}.context_length`]) : 0;
+      if (Number.isSafeInteger(architectureLimit) && architectureLimit > 0) return architectureLimit;
+      const limits = Object.entries(info)
+        .filter(([key, value]) => key.endsWith('.context_length') && Number.isSafeInteger(Number(value)) && Number(value) > 0)
+        .map(([, value]) => Number(value));
+      return limits.length ? Math.max(...limits) : null;
+    } catch { return null; }
+  }
+
+  async getRunningContext(model, signal) {
+    try {
+      const timeout = AbortSignal.timeout(1_000);
+      const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const response = await this.fetchImpl(`${this.baseUrl}/api/ps`, { signal: requestSignal });
+      if (!response.ok) return null;
+      const entries = (await response.json())?.models || [];
+      const normalize = value => {
+        const name = String(value || '').toLowerCase();
+        return name.includes(':') ? name : `${name}:latest`;
+      };
+      const wanted = normalize(model);
+      const loaded = entries.find(entry => normalize(entry.name) === wanted || normalize(entry.model) === wanted);
+      const contextLength = Number(loaded?.context_length);
+      return Number.isSafeInteger(contextLength) && contextLength > 0 ? contextLength : null;
+    } catch { return null; }
+  }
+
+  async createMessage({ model, maxTokens = -1, numCtx = 4096, system, messages, tools, temperature = 0.2, signal, stream = false, onStream }) {
     const requestStartedAt = Date.now();
-    const response = await this.fetchImpl(`${this.baseUrl}/v1/messages`, {
+    const ollamaTools = (tools || []).map(tool => ({
+      type: 'function',
+      function: { name: tool.name, description: tool.description || '', parameters: tool.input_schema || { type: 'object', properties: {} } },
+    }));
+    const requestOptions = {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'anthropic-version': API_VERSION,
-        'x-api-key': 'ollama',
-      },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model,
-        max_tokens: maxTokens,
-        system,
-        messages,
-        tools,
-        temperature,
+        messages: toOllamaMessages(system, messages),
+        tools: ollamaTools,
+        options: { num_predict: maxTokens, num_ctx: numCtx, temperature },
         stream,
       }),
       signal,
-    });
+    };
+    if (this.dispatcher) requestOptions.dispatcher = this.dispatcher;
+    const response = await this.fetchImpl(`${this.baseUrl}/api/chat`, requestOptions);
     const headersAt = Date.now();
     if (!response.ok) {
       const body = (await response.text()).slice(0, 4000);
@@ -161,20 +229,14 @@ export class OllamaMessagesClient {
       throw error;
     }
     const contentType = response.headers.get('content-type') || '';
-    if (!stream) {
-      const result = await response.json();
-      return result;
-    }
-    if (!contentType.toLowerCase().includes('text/event-stream')) {
-      onStream?.({ type: 'stream_unavailable', headersMs: headersAt - requestStartedAt });
-      const result = await response.json();
-      result.streamTimings = { headersMs: headersAt - requestStartedAt, firstTextMs: null, durationMs: Date.now() - requestStartedAt };
-      return result;
-    }
+    if (!stream || !contentType.toLowerCase().includes('ndjson')) return normalizeOllamaResponse(await response.json(), requestStartedAt);
     onStream?.({ type: 'stream_open', headersMs: headersAt - requestStartedAt });
-    return readMessageStream(response, { onStream, requestStartedAt, headersAt });
+    return readOllamaChatStream(response, { onStream, requestStartedAt, headersAt });
   }
 }
+
+// Kept as an import alias for consumers from earlier Atlas builds.
+export const OllamaMessagesClient = OllamaChatClient;
 
 export function extractVisibleText(content = []) {
   return content.filter(block => block?.type === 'text').map(block => block.text || '').join('\n').trim();

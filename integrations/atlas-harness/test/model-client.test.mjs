@@ -1,97 +1,98 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OllamaMessagesClient } from '../src/model-client.mjs';
+import { OllamaChatClient } from '../src/model-client.mjs';
 
-function event(type, data) {
-  return `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
-}
-
-function eventResponse(frames, { chunkSize = Infinity, contentType = 'text/event-stream; charset=utf-8' } = {}) {
-  const bytes = new TextEncoder().encode(frames.join(''));
+function ndjsonResponse(chunks, { chunkSize = Infinity, contentType = 'application/x-ndjson' } = {}) {
+  const bytes = new TextEncoder().encode(chunks.map(chunk => `${JSON.stringify(chunk)}\n`).join(''));
   return new Response(new ReadableStream({
     start(controller) {
-      for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-        controller.enqueue(bytes.slice(offset, offset + chunkSize));
-      }
+      for (let offset = 0; offset < bytes.length; offset += chunkSize) controller.enqueue(bytes.slice(offset, offset + chunkSize));
       controller.close();
     },
   }), { headers: { 'content-type': contentType } });
 }
 
-test('parses streamed text and complete tool input across arbitrary byte boundaries', async () => {
+test('sends native Ollama options and converts tools, tool results, and images', async () => {
+  let requestUrl;
+  let requestBody;
+  const client = new OllamaChatClient({
+    baseUrl: 'http://ollama.test',
+    fetchImpl: async (url, options) => {
+      requestUrl = url;
+      requestBody = JSON.parse(options.body);
+      return new Response(JSON.stringify({ model: 'gemma4:e4b', message: { role: 'assistant', content: 'ok' }, done: true, done_reason: 'stop', prompt_eval_count: 7, eval_count: 2 }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  const result = await client.createMessage({
+    model: 'gemma4:e4b', maxTokens: -1, numCtx: 10_000, system: 'system', stream: false, temperature: 0.2,
+    tools: [{ name: 'lookup', description: 'Look up facts', input_schema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] } }],
+    messages: [
+      { role: 'user', content: 'Find a fact' },
+      { role: 'assistant', content: [{ type: 'tool_use', id: 'call-1', name: 'lookup', input: { q: 'Atlas' } }] },
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call-1', content: [{ type: 'text', text: 'result' }, { type: 'image', source: { type: 'base64', data: 'aW1n' } }] }] },
+    ],
+  });
+
+  assert.equal(requestUrl, 'http://ollama.test/api/chat');
+  assert.deepEqual(requestBody.options, { num_predict: -1, num_ctx: 10_000, temperature: 0.2 });
+  assert.equal(requestBody.messages[0].role, 'system');
+  assert.deepEqual(requestBody.tools[0].function.parameters, { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] });
+  assert.deepEqual(requestBody.messages[2].tool_calls[0].function, { name: 'lookup', arguments: { q: 'Atlas' } });
+  assert.equal(requestBody.messages[3].role, 'tool');
+  assert.deepEqual(requestBody.messages[4].images, ['aW1n']);
+  assert.equal(result.stop_reason, 'end_turn');
+  assert.equal(result.usage.input_tokens, 7);
+  assert.equal(result.usage.output_tokens, 2);
+});
+
+test('parses streamed native text and complete tool calls across arbitrary byte boundaries', async () => {
   let requestBody;
   const visibleDeltas = [];
-  const client = new OllamaMessagesClient({
+  const client = new OllamaChatClient({
     baseUrl: 'http://ollama.test',
     fetchImpl: async (_url, options) => {
       requestBody = JSON.parse(options.body);
-      return eventResponse([
-        event('message_start', { message: { id: 'msg-1', model: 'gemma4:e4b', role: 'assistant', content: [], usage: { input_tokens: 8 } } }),
-        event('content_block_start', { index: 0, content_block: { type: 'thinking', thinking: '' } }),
-        event('content_block_delta', { index: 0, delta: { type: 'thinking_delta', thinking: 'private thought' } }),
-        event('content_block_stop', { index: 0 }),
-        event('content_block_start', { index: 1, content_block: { type: 'text', text: '' } }),
-        event('content_block_delta', { index: 1, delta: { type: 'text_delta', text: 'Olá 👋' } }),
-        event('content_block_stop', { index: 1 }),
-        event('content_block_start', { index: 2, content_block: { type: 'tool_use', id: 'call-1', name: 'web_search', input: {} } }),
-        event('content_block_delta', { index: 2, delta: { type: 'input_json_delta', partial_json: '{"query":' } }),
-        event('content_block_delta', { index: 2, delta: { type: 'input_json_delta', partial_json: '"harness"}' } }),
-        event('content_block_stop', { index: 2 }),
-        event('message_delta', { delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 11 } }),
-        event('message_stop', {}),
+      return ndjsonResponse([
+        { model: 'gemma4:e4b', message: { role: 'assistant', content: 'Olá ' }, done: false },
+        { model: 'gemma4:e4b', message: { role: 'assistant', content: '👋', tool_calls: [{ index: 0, function: { name: 'web_search', arguments: '{"query":' } }] }, done: false },
+        { model: 'gemma4:e4b', message: { role: 'assistant', content: '', tool_calls: [{ index: 0, function: { name: 'web_search', arguments: '"harness"}' } }] }, done: true, done_reason: 'stop', prompt_eval_count: 8, eval_count: 11 },
       ], { chunkSize: 1 });
     },
   });
 
   const result = await client.createMessage({
-    model: 'gemma4:e4b', maxTokens: 128, system: 'system', messages: [], tools: [], stream: true,
+    model: 'gemma4:e4b', maxTokens: -1, numCtx: 8192, system: 'system', messages: [], tools: [], stream: true,
     onStream: delta => visibleDeltas.push(delta),
   });
 
   assert.equal(requestBody.stream, true);
-  assert.deepEqual(result.content[1], { type: 'text', text: 'Olá 👋' });
-  assert.deepEqual(result.content[2], { type: 'tool_use', id: 'call-1', name: 'web_search', input: { query: 'harness' } });
+  assert.equal(requestBody.options.num_predict, -1);
+  assert.equal(requestBody.options.num_ctx, 8192);
+  assert.equal(result.content.find(block => block.type === 'text').text, 'Olá 👋');
+  const call = result.content.find(block => block.type === 'tool_use');
+  assert.equal(call.name, 'web_search');
+  assert.deepEqual(call.input, { query: 'harness' });
   assert.equal(result.stop_reason, 'tool_use');
   assert.equal(result.usage.input_tokens, 8);
   assert.equal(result.usage.output_tokens, 11);
-  assert.deepEqual(visibleDeltas.filter(delta => delta.type === 'text_delta').map(delta => delta.text), ['Olá 👋']);
-  assert.equal(visibleDeltas.some(delta => delta.type === 'thinking_delta' && delta.thinking), false);
-  assert.equal(result.streamTimings.firstTextMs >= 0, true);
+  assert.deepEqual(visibleDeltas.filter(delta => delta.type === 'text_delta').map(delta => delta.text), ['Olá ', '👋']);
 });
 
-test('discards incomplete streamed tool calls instead of returning executable content', async () => {
-  const client = new OllamaMessagesClient({
-    fetchImpl: async () => eventResponse([
-      event('message_start', { message: { content: [] } }),
-      event('content_block_start', { index: 0, content_block: { type: 'tool_use', id: 'call-1', name: 'write_file', input: {} } }),
-      event('content_block_delta', { index: 0, delta: { type: 'input_json_delta', partial_json: '{"path":' } }),
-      event('content_block_stop', { index: 0 }),
-      event('message_stop', {}),
-    ]),
-  });
-
-  await assert.rejects(client.createMessage({ model: 'test', maxTokens: 32, messages: [], stream: true }), /incomplete JSON.*no tool was executed/);
-});
-
-test('rejects a stream that ends before message_stop', async () => {
-  const client = new OllamaMessagesClient({
-    fetchImpl: async () => eventResponse([
-      event('message_start', { message: { content: [] } }),
-      event('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
-      event('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'partial' } }),
-    ]),
-  });
-
-  await assert.rejects(client.createMessage({ model: 'test', maxTokens: 32, messages: [], stream: true }), /ended before message_stop/);
-});
-
-test('accepts JSON from an Ollama server that does not return an event stream', async () => {
-  const client = new OllamaMessagesClient({
-    fetchImpl: async () => new Response(JSON.stringify({ role: 'assistant', content: [{ type: 'text', text: 'complete' }], stop_reason: 'end_turn' }), {
+test('normalizes native Ollama length stop so the agent can continue without executing tool calls', async () => {
+  const client = new OllamaChatClient({
+    fetchImpl: async () => new Response(JSON.stringify({ model: 'test', message: { role: 'assistant', content: 'unfinished', tool_calls: [{ function: { name: 'write_file', arguments: { path: 'partial.py' } } }] }, done: true, done_reason: 'length', eval_count: 32 }), {
       headers: { 'content-type': 'application/json' },
     }),
   });
-  const result = await client.createMessage({ model: 'test', maxTokens: 32, messages: [], stream: true });
-  assert.equal(result.content[0].text, 'complete');
-  assert.equal(result.streamTimings.firstTextMs, null);
+  const result = await client.createMessage({ model: 'test', maxTokens: -1, numCtx: 4096, messages: [], stream: false });
+  assert.equal(result.stop_reason, 'max_tokens');
+  assert.equal(result.content[0].text, 'unfinished');
+  assert.equal(result.content[1].type, 'tool_use');
+});
+
+test('rejects a native stream that ends before its final done event', async () => {
+  const client = new OllamaChatClient({ fetchImpl: async () => ndjsonResponse([{ model: 'test', message: { role: 'assistant', content: 'partial' }, done: false }]) });
+  await assert.rejects(client.createMessage({ model: 'test', maxTokens: -1, numCtx: 4096, messages: [], stream: true }), /ended before the final done event/);
 });

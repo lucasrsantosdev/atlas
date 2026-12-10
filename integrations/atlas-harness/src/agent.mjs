@@ -1,5 +1,6 @@
 import { compactMessages, estimateInputTokens, fitToolResult } from './context.mjs';
 import { validateInputSchema } from './tool-registry.mjs';
+import { materializeImageReference } from './media-tools.mjs';
 
 export const DEFAULT_SYSTEM = `You are a local task agent. The registered tools define the domain and the actions you can actually perform.
 Use those tools when the user's request requires changing a workspace, searching the web, or operating a browser. A code block or a promise in chat does not count as performing an action.
@@ -22,6 +23,7 @@ const PHASE_TOOL = {
 function blocksOf(response) { return Array.isArray(response?.content) ? response.content : []; }
 function toolBlocks(response) { return blocksOf(response).filter(block => block?.type === 'tool_use'); }
 function visibleText(response) { return blocksOf(response).filter(block => block?.type === 'text').map(block => block.text || '').join('\n').trim(); }
+function isThinkingBlock(block) { return block?.type === 'thinking' || block?.type === 'redacted_thinking'; }
 function toResultContent(result) {
   if (typeof result?.content === 'string') return result.content;
   if (Array.isArray(result?.content)) return result.content;
@@ -89,13 +91,100 @@ function lastToolBatchFailed(history) {
   return !!results?.content.some(block => block?.type === 'tool_result' && block.is_error);
 }
 
-async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
+function contextOverflow(error) {
+  const message = inferenceErrorDetails(error).message;
+  return /context(?:\s+length|\s+window)?|num_ctx|prompt\s+(?:is\s+)?too\s+long|input\s+length|maximum\s+context|too many tokens/i.test(message);
+}
+
+function promptHistoryView(history, { resendThinking = true } = {}) {
+  const latestContinuation = history.findLastIndex(message => message.atlasContinuation && message.role === 'assistant');
+  const latestContinuationNote = history.findLastIndex(message => message.atlasContinuation && message.role === 'user');
+  const projected = history.filter((message, index) => {
+    if (message.atlasContinuation && message.role === 'user' && index !== latestContinuationNote) return false;
+    if (message.atlasContinuation && message.role === 'assistant' && index !== latestContinuation) return false;
+    return true;
+  }).map(message => {
+    const { atlasContinuation, ...plain } = message;
+    if (!resendThinking && Array.isArray(plain.content)) {
+      plain.content = plain.content.filter(block => !isThinkingBlock(block)).map(block => {
+        if (block?.type !== 'tool_result' || !Array.isArray(block.content)) return block;
+        return { ...block, content: block.content.filter(item => !isThinkingBlock(item)) };
+      });
+      if (plain.role === 'assistant' && plain.content.length === 0) return null;
+    }
+    if (atlasContinuation && plain.role === 'assistant') {
+      const text = history.filter(item => item.atlasContinuation && item.role === 'assistant')
+        .map(item => visibleText({ content: item.content })).filter(Boolean).join('\n');
+      const tail = text.slice(-4_000);
+      plain.content = [{ type: 'text', text: text.length > tail.length ? `[Parte inicial omitida; continue a partir deste trecho final.]\n${tail}` : tail }];
+    }
+    return plain;
+  }).filter(Boolean);
+  return projected;
+}
+
+async function materializeImageReferences(messages, workspace) {
+  const imageReferenceIds = [];
+  const projected = [];
+  for (const message of messages) {
+    if (message.role !== 'user' || !Array.isArray(message.content)) { projected.push(message); continue; }
+    const content = [];
+    for (const block of message.content) {
+      if (block?.type !== 'tool_result' || !Array.isArray(block.content)) { content.push(block); continue; }
+      const resultContent = [];
+      for (const item of block.content) {
+        if (item?.type !== 'atlas_image_ref') { resultContent.push(item); continue; }
+        if (item.sent) {
+          resultContent.push({ type: 'text', text: `This image was already supplied once (${item.path}). Use view_image again if you need to inspect its pixels again.` });
+          continue;
+        }
+        try {
+          resultContent.push(await materializeImageReference(item, workspace));
+          imageReferenceIds.push(item.id);
+        } catch (error) {
+          resultContent.push({ type: 'text', text: `Image unavailable: ${error instanceof Error ? error.message : String(error)}` });
+        }
+      }
+      content.push({ ...block, content: resultContent });
+    }
+    projected.push({ ...message, content });
+  }
+  return { messages: projected, imageReferenceIds };
+}
+
+function markImageReferencesSent(history, ids) {
+  if (!ids.length) return;
+  const pending = new Set(ids);
+  for (const message of history) {
+    if (message.role !== 'user' || !Array.isArray(message.content)) continue;
+    for (const result of message.content) {
+      if (result?.type !== 'tool_result' || !Array.isArray(result.content)) continue;
+      for (const item of result.content) if (item?.type === 'atlas_image_ref' && pending.has(item.id)) item.sent = true;
+    }
+  }
+}
+
+function saveTruncatedResponse(history, text, response) {
+  const previousNote = history.at(-1)?.atlasContinuation && history.at(-1)?.role === 'user' ? history.pop() : null;
+  const toolNames = [...toolBlocks(response).map(call => call.name), ...(response?.truncatedToolCalls || []).map(call => call.name)];
+  if (text) history.push({ role: 'assistant', content: [{ type: 'text', text }], atlasContinuation: true });
+  const discarded = toolNames.length ? ` Chamadas pedidas (${[...new Set(toolNames)].join(', ')}) foram descartadas sem execução.` : '';
+  history.push({
+    role: 'user',
+    content: `CONTINUAÇÃO INTERNA DO ATLAS: a inferência anterior terminou antes de concluir a resposta.${discarded} Nenhuma chamada de ferramenta desta resposta foi executada. Continue exatamente do ponto em que parou; não repita a parte já escrita, não presuma efeitos e não declare a tarefa concluída sem verificar o resultado. Se precisar de uma ferramenta, envie uma chamada completa.`,
+    atlasContinuation: true,
+  });
+  if (previousNote && !text) history[history.length - 1].content += ' A resposta anterior também foi truncada sem texto visível.';
+}
+
+async function executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, resendThinking, system, onEvent, onCheckpoint, checkpointHistory, signal }) {
   const startedAt = Date.now();
   onEvent('tool_started', { tool: call.name, toolUseId: call.id });
   let contentText = '';
   let isError = false;
   try {
     if (typeof call.id !== 'string' || !call.id) throw new Error('Tool call is missing its id');
+    if (call.name === 'run_phase' && !enablePhases) throw new Error('run_phase is disabled in the selected tool domain.');
     const tool = call.name === 'run_phase' ? PHASE_TOOL : registry.get(call.name);
     if (!tool) throw new Error(`Unknown tool: ${call.name}`);
     const input = call.input ?? {};
@@ -143,7 +232,7 @@ async function executeToolCall({ call, client, model, registry, io, budget, limi
           system: `${system}\n\nYou are a phase worker. Complete only the supplied phase and return a concise note with evidence. This phase has a strict step budget; if you cannot complete it, state the blocker instead of guessing.`,
           io, budget, limits: { ...limits, maxSteps: phaseStepLimit, maxTotalTokens: phaseTokenLimit }, approvalMode,
           numCtx, compactAtTokens, costRates, maxTokens, temperature,
-          enablePhases: false, phaseDepth: phaseDepth + 1, streamResponses, onEvent, onCheckpoint: phaseCheckpoint, signal,
+          enablePhases: false, phaseDepth: phaseDepth + 1, streamResponses, resendThinking, onEvent, onCheckpoint: phaseCheckpoint, signal,
         });
         const usedSteps = budget.steps - phaseStepStart;
         const usedTokens = budget.tokens - phaseTokenStart;
@@ -163,10 +252,14 @@ async function executeToolCall({ call, client, model, registry, io, budget, limi
       onEvent('phase_finished', { status: isError ? 'incomplete' : phase?.status || 'failed', attempts: attemptsUsed, stepsUsed: totalPhaseSteps, tokensUsed: totalPhaseTokens });
     } else {
       const result = await registry.execute(call.name, input, { workspace: io.workspace, model, signal });
-      const fitted = fitToolResult(toResultContent(result));
-      contentText = fitted.content;
+      const rawContent = toResultContent(result);
+      if (Array.isArray(rawContent) && rawContent.some(block => block?.type === 'atlas_image_ref')) contentText = rawContent;
+      else {
+        const fitted = fitToolResult(rawContent);
+        contentText = fitted.content;
+        if (fitted.truncated) onEvent('tool_result_truncated', { tool: call.name, toolUseId: call.id });
+      }
       isError = !!result?.isError;
-      if (fitted.truncated) onEvent('tool_result_truncated', { tool: call.name, toolUseId: call.id });
     }
     onEvent(isError ? 'tool_failed' : 'tool_completed', { tool: call.name, toolUseId: call.id, isError, durationMs: Date.now() - startedAt });
   } catch (error) {
@@ -191,11 +284,12 @@ export async function runAgent({
   compactAtTokens = 90_000,
   costRates = { inputUsdPerMillion: 0.10, outputUsdPerMillion: 0.50, longContextAtTokens: 100_000, longContextMultiplier: 5 },
   approvalMode = 'selective',
-  maxTokens = 1024,
+  maxTokens = -1,
   temperature = 0.2,
   enablePhases = true,
   phaseDepth = 0,
   streamResponses = false,
+  resendThinking = true,
   verify,
   onEvent = () => {},
   onCheckpoint = async () => {},
@@ -205,6 +299,9 @@ export async function runAgent({
   const maxTotalTokens = limits.maxTotalTokens ?? 300_000;
   const phaseMaxDepth = limits.phaseMaxDepth ?? 2;
   ensureUsageMetrics(budget);
+  const modelContextLimit = typeof client.getModelContextLimit === 'function'
+    ? await client.getModelContextLimit(model, signal) : null;
+  let runningContextLimit = null;
   if (typeof goal === 'string' && goal.trim()) history.push({ role: 'user', content: goal });
 
   while (true) {
@@ -235,32 +332,44 @@ export async function runAgent({
     const includePhases = enablePhases && phaseDepth < phaseMaxDepth;
     const toolSchemas = registry.schemas({ includePhases });
     if (includePhases) toolSchemas.push(PHASE_TOOL);
-    const effectiveContextLimit = Math.max(128, Math.min(compactAtTokens, Math.floor(numCtx * 0.72)));
+    const activeContextLimit = Math.max(128, Math.min(Number(numCtx) || 4096,
+      modelContextLimit || Number.MAX_SAFE_INTEGER, runningContextLimit || Number.MAX_SAFE_INTEGER));
+    const outputSafetyTokens = Math.max(64, Math.floor(activeContextLimit * 0.05));
+    const requestedOutputLimit = Number.isSafeInteger(Number(maxTokens)) ? Number(maxTokens) : -1;
+    const outputReserve = requestedOutputLimit === -1
+      ? Math.max(1, Math.floor(activeContextLimit * 0.4))
+      : Math.max(1, Math.min(requestedOutputLimit, Math.floor(activeContextLimit * 0.4)));
+    const effectiveContextLimit = Math.max(1, Math.min(compactAtTokens, activeContextLimit - outputSafetyTokens - outputReserve));
     const requestPrefix = [{ role: 'system', content: system }];
     const toolsMessage = { role: 'tools', content: toolSchemas };
-    const noCompactionInputEstimate = estimateInputTokens([...requestPrefix, ...history, toolsMessage]);
+    const modelHistory = promptHistoryView(history, { resendThinking });
+    const noCompactionInputEstimate = estimateInputTokens([...requestPrefix, ...modelHistory, toolsMessage]);
     const fixedPromptChars = JSON.stringify([...requestPrefix, toolsMessage]).length;
     const contextCharLimit = Math.max(2_000, effectiveContextLimit * 4 - fixedPromptChars);
-    const compacted = compactMessages(history, { maxChars: contextCharLimit });
-    const promptHistory = compacted.messages;
+    const compacted = compactMessages(modelHistory, { maxChars: contextCharLimit });
+    const materialized = await materializeImageReferences(compacted.messages, io.workspace);
+    const promptHistory = materialized.messages;
     if (compacted.compacted) {
       onEvent('context_compacted', { characters: JSON.stringify(promptHistory).length, limit: contextCharLimit });
     }
     const estimatedInputTokens = estimateInputTokens([...requestPrefix, ...promptHistory, toolsMessage]);
+    const maxInferenceTokens = Math.max(1, Math.min(outputReserve, activeContextLimit - estimatedInputTokens - outputSafetyTokens));
     if (estimatedInputTokens > effectiveContextLimit) {
-      const reason = `Essential recent context still exceeds the estimated context budget (${estimatedInputTokens} > ${effectiveContextLimit} tokens).`;
-      onEvent('context_limit_exceeded', { estimatedTokens: estimatedInputTokens, limitTokens: effectiveContextLimit });
+      const reason = `Essential recent context still exceeds the estimated input budget (${estimatedInputTokens} > ${effectiveContextLimit} tokens), after reserving up to ${outputReserve} output tokens in a ${activeContextLimit}-token Ollama context.`;
+      onEvent('context_limit_exceeded', { estimatedTokens: estimatedInputTokens, limitTokens: effectiveContextLimit, activeContextTokens: activeContextLimit, outputReserveTokens: outputReserve });
       await onCheckpoint({ history, budget, status: 'paused', pauseReason: reason });
       return { status: 'paused', text: reason, history, budget };
     }
 
     let response;
     let requestCompleted = false;
+    let contextChanged = false;
     const maxInferenceRetries = Math.min(1, Math.max(0, Number(limits.maxInferenceRetries ?? 1)));
     let retriesUsed = 0;
+    const requestMaxTokens = requestedOutputLimit === -1 ? -1 : Math.min(maxInferenceTokens, requestedOutputLimit);
     while (!requestCompleted) {
       budget.steps += 1;
-      onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens, numCtx, toolCount: toolSchemas.length, retry: retriesUsed });
+      onEvent('inference_started', { model, step: budget.steps, estimatedInputTokens, maxTokens: requestMaxTokens, configuredMaxTokens: requestMaxTokens, numCtx: activeContextLimit, configuredNumCtx: numCtx, outputReserveTokens: outputReserve, estimatedOutputCapacityTokens: maxInferenceTokens, toolCount: toolSchemas.length, retry: retriesUsed });
       await onCheckpoint({ history, budget, status: 'running' });
       const inferenceStartedAt = Date.now();
       let pendingStreamText = '';
@@ -273,7 +382,7 @@ export async function runAgent({
       };
       try {
         response = await client.createMessage({
-          model, maxTokens, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
+          model, maxTokens: requestMaxTokens, numCtx: activeContextLimit, system, messages: promptHistory, tools: toolSchemas, temperature, signal,
           stream: streamResponses,
           onStream: streamResponses ? event => {
             if (event.type === 'stream_open') {
@@ -290,10 +399,22 @@ export async function runAgent({
           } : undefined,
         });
         flushStreamText();
+        if (response?.stop_reason !== 'max_tokens') markImageReferencesSent(history, materialized.imageReferenceIds);
         requestCompleted = true;
       } catch (error) {
         const details = inferenceErrorDetails(error);
         const durationMs = Date.now() - inferenceStartedAt;
+        if (contextOverflow(error) && typeof client.getRunningContext === 'function') {
+          const observedContext = await client.getRunningContext(model, signal);
+          if (Number.isSafeInteger(observedContext) && observedContext > 0 && observedContext < activeContextLimit) {
+            runningContextLimit = observedContext;
+            contextChanged = true;
+            requestCompleted = true;
+            onEvent('context_window_adjusted', { model, previousContextTokens: activeContextLimit, activeContextTokens: observedContext, reason: details.message });
+            await onCheckpoint({ history, budget, status: 'running', lastFailure: details });
+            break;
+          }
+        }
         const retryable = isRetryableInferenceError(error, signal);
         const canRetry = retryable && retriesUsed < maxInferenceRetries && budget.steps < maxSteps;
         onEvent('inference_failed', { model, step: budget.steps, durationMs, error: details.message, code: details.code, status: details.status, retryable, willRetry: canRetry });
@@ -309,6 +430,7 @@ export async function runAgent({
         retriesUsed += 1;
       }
     }
+    if (contextChanged) continue;
     const content = blocksOf(response);
     const text = visibleText(response);
     const toolUses = toolBlocks(response);
@@ -339,6 +461,8 @@ export async function runAgent({
       outputTokens,
       accountedTokens,
       estimatedInputTokens,
+      activeContextTokens: activeContextLimit,
+      outputReserveTokens: outputReserve,
       noCompactionInputEstimate,
       referenceCostUsd: metrics.referenceCostUsd,
       noCompactionReferenceCostUsd: metrics.noCompactionReferenceCostUsd,
@@ -348,9 +472,14 @@ export async function runAgent({
     await onCheckpoint({ history, budget, status: 'running' });
 
     if (response?.stop_reason === 'max_tokens') {
-      const reason = 'Paused: Ollama reached max_tokens before returning a complete response. No partial tool call was executed.';
-      onEvent('response_truncated', { step: budget.steps, outputTokens, maxTokens, visibleText: text.slice(0, 2000), toolCallsDiscarded: toolUses.length });
-      await onCheckpoint({ history, budget, status: 'paused', pauseReason: reason });
+      saveTruncatedResponse(history, text, response);
+      const canContinue = budget.steps < maxSteps && budget.tokens < maxTotalTokens;
+      const reason = canContinue
+        ? 'Ollama encerrou a geração antes da conclusão; o Atlas preservou o trecho visível e vai continuar em outra inferência.'
+        : `Ollama encerrou a geração antes da conclusão; a continuação foi salva, mas o limite de ${budget.steps >= maxSteps ? 'chamadas ao modelo' : 'tokens da tarefa'} foi alcançado.`;
+      onEvent('response_truncated', { step: budget.steps, outputTokens, maxTokens: requestMaxTokens, continuationScheduled: canContinue, visibleText: text.slice(0, 2000), toolCallsDiscarded: toolUses.length + (response?.truncatedToolCalls || []).length });
+      await onCheckpoint({ history, budget, status: canContinue ? 'running' : 'paused', ...(canContinue ? {} : { pauseReason: reason }) });
+      if (canContinue) continue;
       return { status: 'paused', text: reason, history, budget };
     }
     if (budget.tokens > maxTotalTokens) {
@@ -399,7 +528,7 @@ export async function runAgent({
     const resultMessage = { role: 'user', content: [] };
     history.push(resultMessage);
     for (const call of toolUses) {
-      resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
+      resultMessage.content.push(await executeToolCall({ call, client, model, registry, io, budget, limits, numCtx, compactAtTokens, costRates, approvalMode, maxTokens, temperature, enablePhases, phaseDepth, streamResponses, resendThinking, system, onEvent, onCheckpoint, checkpointHistory: history, signal }));
       await onCheckpoint({ history, budget, status: 'running' });
     }
   }
