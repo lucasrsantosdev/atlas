@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -19,6 +19,20 @@ class RuntimeHealth:
 class GenerationResult:
     model: str
     response: str
+    provider: str = "unknown"
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    prompt: str
+    capabilities: frozenset[str] = frozenset({"reasoning"})
+    system_prompt: str | None = None
+    preferred_role: str | None = None
+    privacy: str = "local_only"
+    timeout_seconds: float = 60.0
+    structured: bool = False
 
 
 class ModelRuntime(ABC):
@@ -47,3 +61,15 @@ class ModelRuntime(ABC):
         system_prompt: str | None = None,
     ) -> GenerationResult:
         raise NotImplementedError
+
+    def generate_request(
+        self,
+        model: str,
+        request: ModelRequest,
+    ) -> GenerationResult:
+        """Compatibility adapter for existing runtimes."""
+        return self.generate(
+            model=model,
+            prompt=request.prompt,
+            system_prompt=request.system_prompt,
+        )

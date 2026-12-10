@@ -1,4 +1,5 @@
-﻿from atlas.models.config import (
+from atlas.models.runtime import ModelRequest
+from atlas.models.config import (
     LocalModelConfig,
     ModelConfigError,
     ModelRuntimeConfig,
@@ -13,6 +14,7 @@ from atlas.models.router import (
 )
 
 __all__ = [
+    "ModelRequest",
     "LocalModelConfig",
     "ModelConfigError",
     "ModelRuntimeConfig",
