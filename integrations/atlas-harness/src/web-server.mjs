@@ -178,7 +178,7 @@ const client = new OllamaChatClient({ baseUrl: appConfig.settings.ollamaBaseUrl 
       : `${DEFAULT_SYSTEM}\nThe user is interacting through Atlas Agent. Work in the selected workspace and use the available tools to complete the request. Show concise progress through tools and results; do not expose hidden chain-of-thought.${domain === 'terminal-media' ? '\nThe active domain exposes only the terminal command and view_image tools. Do not expect file-specific tools, web research, browser controls, or run_phase.' : ''}${appConfig.settings.internetAccess ? '' : '\nInternet access is disabled: web research is unavailable, browser navigation is restricted to loopback pages, and shell execution is disabled.'}${domain === 'terminal-media' && !appConfig.settings.internetAccess ? ' The terminal is disabled by the offline setting, so only view_image is available.' : ''}`;
 
     const result = await runAgent({
-      client, model: modelName, registry, history: session.messages, goal: text, system, io,
+      client, model: modelName, registry, history: session.messages, goal: text, system: `${system}\nCurrent local date and time from the host computer: ${new Date().toLocaleString("pt-BR", {dateStyle:"full", timeStyle:"long"})}. Use this actual date when asked about today.`, io,
       budget: taskBudget, numCtx: appConfig.settings.numCtx, compactAtTokens: appConfig.settings.compactAtTokens,
       maxTokens: -1, temperature: appConfig.settings.temperature,
       limits: taskLimits, enablePhases: mode === 'agent' && domain !== 'terminal-media', approvalMode, streamResponses: true,
