@@ -419,6 +419,8 @@ class Atlas:
     def _build_session_prompt(
         self,
         user_message: str,
+        *,
+        session_memory: SessionMemory | None = None,
     ) -> str:
         """
         Constrói o contexto temporário da conversa atual.
@@ -432,7 +434,13 @@ class Atlas:
             "",
         ]
 
-        for turn in self.session_memory.all():
+        memory = (
+            self.session_memory
+            if session_memory is None
+            else session_memory
+        )
+
+        for turn in memory.all():
             if turn.role == ConversationRole.USER:
                 speaker = "Usuário"
             elif turn.role == ConversationRole.ASSISTANT:
@@ -472,6 +480,7 @@ class Atlas:
         message: str,
         *,
         role: str = "primary",
+        session_memory: SessionMemory | None = None,
     ) -> GenerationResult:
         """
         Processa uma mensagem usando memória curta da sessão.
@@ -486,8 +495,15 @@ class Atlas:
                 "Mensagem não pode estar vazia."
             )
 
+        memory = (
+            self.session_memory
+            if session_memory is None
+            else session_memory
+        )
+
         prompt = self._build_session_prompt(
-            clean_message
+            clean_message,
+            session_memory=memory,
         )
 
         result = self.generate(
@@ -495,12 +511,15 @@ class Atlas:
             role=role,
         )
 
-        self.session_memory.add(
+        if not isinstance(result.response, str) or not result.response.strip():
+            raise ModelRouterError("Modelo retornou resposta vazia.")
+
+        memory.add(
             role=ConversationRole.USER,
             content=clean_message,
         )
 
-        self.session_memory.add(
+        memory.add(
             role=ConversationRole.ASSISTANT,
             content=result.response,
         )

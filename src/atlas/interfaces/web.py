@@ -1,5 +1,7 @@
 """Interface HTTP do ATLAS.IA; utiliza exclusivamente o Core oficial."""
 
+from copy import deepcopy
+from datetime import datetime, timezone
 from threading import RLock
 from uuid import uuid4
 
@@ -9,6 +11,7 @@ from pydantic import BaseModel
 
 from atlas.__main__ import build_atlas
 from atlas.models.router import ModelRouterError
+from atlas.memory import ConversationRole, SessionMemory
 
 app = FastAPI(title="ATLAS.IA", version="0.1.0")
 
@@ -22,7 +25,6 @@ app.add_middleware(
 lock = RLock()
 atlas_instance = None
 conversations = {}
-active_conversation_id = None
 
 
 def get_atlas():
@@ -104,12 +106,11 @@ def project(project_id: str):
 @app.get("/conversations")
 def list_conversations():
     with lock:
-        return list(conversations.values())
+        return deepcopy(list(conversations.values()))
 
 
 @app.post("/conversations")
 def create_conversation(payload: ConversationCreate):
-    global active_conversation_id
 
     if payload.model_id not in (None, "primary"):
         raise HTTPException(400, "Modelo nao configurado")
@@ -121,10 +122,12 @@ def create_conversation(payload: ConversationCreate):
             "project_id": payload.project_id or "atlas",
             "title": payload.title or "Nova conversa",
             "model_id": "primary",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
             "messages": [],
         }
         conversations[cid] = conversation
-        return conversation
+        return deepcopy(conversation)
 
 
 @app.get("/conversations/{conversation_id}")
@@ -133,7 +136,7 @@ def get_conversation(conversation_id: str):
         conversation = conversations.get(conversation_id)
         if conversation is None:
             raise HTTPException(404, "Conversa nao encontrada")
-        return conversation
+        return deepcopy(conversation)
 
 
 @app.get("/conversations/{conversation_id}/messages")
@@ -143,7 +146,6 @@ def get_messages(conversation_id: str):
 
 @app.post("/conversations/{conversation_id}/chat")
 def chat(conversation_id: str, payload: ChatMessage):
-    global active_conversation_id
 
     message = payload.content.strip()
     if not message:
@@ -153,19 +155,23 @@ def chat(conversation_id: str, payload: ChatMessage):
         if conversation_id not in conversations:
             raise HTTPException(404, "Conversa nao encontrada")
 
-        if active_conversation_id not in (None, conversation_id):
-            raise HTTPException(
-                409,
-                "Nesta primeira versao, apenas uma conversa pode utilizar "
-                "a memoria curta do Atlas por vez. Reinicie a API para "
-                "iniciar uma nova sessao.",
+        conversation = conversations[conversation_id]
+
+        # Each request uses only the history of its own conversation.
+        memory = SessionMemory(max_turns=20)
+
+        for turn in conversation["messages"][-20:]:
+            memory.add(
+                role=ConversationRole(turn["role"]),
+                content=turn["content"],
             )
 
-        active_conversation_id = conversation_id
-
-        # Mesma funcao utilizada pelo Atlas Core oficial.
         atlas = get_atlas()
-        result = atlas.process_message(message)
+
+        result = atlas.process_message(
+            message,
+            session_memory=memory,
+        )
 
         response = result.response
 
@@ -173,16 +179,20 @@ def chat(conversation_id: str, payload: ChatMessage):
             "id": str(uuid4()),
             "role": "user",
             "content": message,
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
         assistant_message = {
             "id": str(uuid4()),
             "role": "assistant",
             "content": response,
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
 
         conversations[conversation_id]["messages"].extend(
             [user_message, assistant_message]
         )
 
-        return assistant_message
+        conversation["updated_at"] = datetime.now(timezone.utc).isoformat()
+
+        return deepcopy(assistant_message)
