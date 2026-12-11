@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from atlas.__main__ import build_atlas
 from atlas.models.router import ModelRouterError
+from atlas.models.runtime import OllamaRuntime
 from atlas.memory import ConversationRole, SessionMemory
 
 app = FastAPI(title="ATLAS.IA", version="0.1.0")
@@ -84,7 +85,37 @@ def models():
 
 @app.get("/models/status")
 def models_status():
-    return {"status": "configured", "provider": "ollama"}
+    unavailable = {
+        "provider": "ollama",
+        "online": False,
+        "installed_models": [],
+        "running_models": [],
+        "running_verified": False,
+    }
+
+    router = get_atlas().model_router
+
+    if router is None:
+        return unavailable
+
+    try:
+        route = router.get_route("primary")
+    except ModelRouterError:
+        return unavailable
+
+    if not isinstance(route.runtime, OllamaRuntime):
+        return unavailable
+
+    return route.runtime.local_model_status()
+
+
+@app.get("/models/{model_id}")
+def get_model(model_id: str):
+    for model in models():
+        if model["id"] == model_id:
+            return model
+
+    raise HTTPException(404, "Modelo nao encontrado")
 
 
 @app.get("/projects")

@@ -230,6 +230,92 @@ class OllamaRuntime(ModelRuntime):
     def is_local(self) -> bool:
         return self.local_endpoint() is not None
 
+    def _local_model_names(self, path: str) -> list[str]:
+        if path not in {"/api/tags", "/api/ps"}:
+            raise ModelRuntimeError("Invalid model status endpoint")
+
+        host = self.local_endpoint()
+
+        if host is None:
+            raise ModelRuntimeError("Local endpoint required")
+
+        opener = build_opener(
+            ProxyHandler({}),
+            NoRedirect(),
+        )
+
+        request = Request(
+            host + path,
+            method="GET",
+            headers={"Accept": "application/json"},
+        )
+
+        try:
+            with opener.open(request, timeout=5) as response:
+                payload = response.read(2_000_001)
+
+            if len(payload) > 2_000_000:
+                raise ModelRuntimeError("Model status payload too large")
+
+            data = json.loads(payload)
+
+            if not isinstance(data, dict):
+                raise ModelRuntimeError("Invalid model status")
+
+            models = data.get("models")
+
+            if not isinstance(models, list):
+                raise ModelRuntimeError("Invalid model inventory")
+
+            names = []
+
+            for item in models:
+                if not isinstance(item, dict):
+                    raise ModelRuntimeError("Invalid model entry")
+
+                name = item.get("name") or item.get("model")
+
+                if not isinstance(name, str) or not name.strip():
+                    raise ModelRuntimeError("Invalid model name")
+
+                names.append(name)
+
+            return sorted(set(names))
+
+        except (
+            HTTPError,
+            URLError,
+            TimeoutError,
+            OSError,
+            UnicodeError,
+            json.JSONDecodeError,
+        ) as exc:
+            raise ModelRuntimeError("Model status unavailable") from exc
+
+    def local_model_status(self) -> dict:
+        status = {
+            "provider": self.provider,
+            "online": False,
+            "installed_models": [],
+            "running_models": [],
+            "running_verified": False,
+        }
+
+        try:
+            status["installed_models"] = self._local_model_names("/api/tags")
+        except ModelRuntimeError:
+            return status
+
+        status["online"] = True
+
+        try:
+            status["running_models"] = self._local_model_names("/api/ps")
+            status["running_verified"] = True
+        except ModelRuntimeError:
+            pass
+
+        return status
+
     def generate_request(
         self,
         model: str,
