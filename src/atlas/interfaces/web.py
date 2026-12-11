@@ -435,3 +435,8 @@ def search_project_artifacts(
             raise HTTPException(404, "Projeto nao encontrado")
         except (OSError, RuntimeError, ValueError):
             raise HTTPException(400, "Pesquisa invalida")
+
+
+from atlas.interfaces.workspace_tasks import router as workspace_tasks_router
+
+app.include_router(workspace_tasks_router)

@@ -399,7 +399,7 @@ function TaskWorkspace({ conversationId, projectId }) {
       : <form className="task-start-form" onSubmit={startTask}>
           <label htmlFor="agent-task-goal">O que você quer que o Atlas faça?</label>
           <textarea id="agent-task-goal" value={goal} onChange={event => setGoal(event.target.value)} rows={3} maxLength={8000} placeholder="Ex.: Analise a estrutura deste projeto e identifique os próximos passos." disabled={busy}/>
-          <div className="task-start-footer"><span>Execução real · o Core controla ferramentas e permissões</span><button type="submit" className="primary-action" disabled={busy || !goal.trim()}><Icon name="send" size={15}/>{busy ? "Enviando…" : "Executar tarefa"}</button></div>
+          <div className="task-start-footer"><span>Análise pelo Core · use pesquisar: termo para buscar arquivos com aprovação</span><button type="submit" className="primary-action" disabled={busy || !goal.trim()}><Icon name="send" size={15}/>{busy ? "Enviando…" : "Executar tarefa"}</button></div>
         </form>}
     {error && <div className="task-inline-error" role="alert">{error}</div>}
     <div className="task-layout">
