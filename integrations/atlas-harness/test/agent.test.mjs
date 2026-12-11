@@ -7,6 +7,20 @@ const emptyRegistry = () => new ToolRegistry();
 const call = (id, name, input = {}) => ({ type: 'tool_use', id, name, input });
 const reply = (stop_reason, content, usage = { input_tokens: 10, output_tokens: 5 }) => ({ stop_reason, content, usage });
 
+test('defaults to unlimited Ollama generation while sending the context window setting', async () => {
+  const client = new FakeClient([reply('end_turn', [{ type: 'text', text: 'Done.' }])]);
+  const events = [];
+  const result = await runAgent({
+    client, model: 'gemma4:e4b', registry: emptyRegistry(), history: [], goal: 'Answer.', numCtx: 10_000,
+    onEvent: (event, data) => events.push({ event, data }),
+  });
+  assert.equal(result.status, 'completed');
+  assert.equal(client.requests[0].maxTokens, -1);
+  assert.equal(client.requests[0].numCtx, 10_000);
+  assert.equal(events.find(item => item.event === 'inference_started').data.maxTokens, -1);
+  assert.ok(events.find(item => item.event === 'inference_started').data.estimatedOutputCapacityTokens > 0);
+});
+
 class FakeClient {
   constructor(responses) { this.responses = [...responses]; this.requests = []; }
   async createMessage(request) { this.requests.push(structuredClone(request)); return this.responses.shift(); }
@@ -83,11 +97,17 @@ test('does not execute partial tool calls after a max_tokens response', async ()
   let executions = 0;
   const registry = emptyRegistry().register({ name: 'mutate', description: 'Mutate', input_schema: { type: 'object', properties: {}, required: [] }, execute: async () => { executions += 1; return { content: 'changed' }; } });
   const events = [];
-  const client = new FakeClient([reply('max_tokens', [call('partial', 'mutate')], { input_tokens: 25, output_tokens: 64 })]);
+  const client = new FakeClient([
+    reply('max_tokens', [call('partial', 'mutate')], { input_tokens: 25, output_tokens: 64 }),
+    reply('end_turn', [{ type: 'text', text: 'The change is complete and verified.' }]),
+  ]);
   const result = await runAgent({ client, model: 'qwen2.5:3b', registry, history: [], goal: 'Change the project.', maxTokens: 64, onEvent: (event, data) => events.push({ event, data }) });
-  assert.equal(result.status, 'paused');
+  assert.equal(result.status, 'completed');
   assert.equal(executions, 0);
   assert.equal(events.find(item => item.event === 'response_truncated').data.toolCallsDiscarded, 1);
+  assert.equal(events.find(item => item.event === 'response_truncated').data.continuationScheduled, true);
+  assert.match(client.requests[1].messages.at(-1).content, /nenhuma chamada de ferramenta/i);
+  assert.equal(result.history.some(message => message.role === 'assistant' && message.content?.[0]?.text?.includes('Change the project.')), false);
 });
 
 test('feeds a failed independent verifier back into the loop before completion', async () => {
@@ -119,6 +139,21 @@ test('phase tool starts a fresh conversation and returns a short note', async ()
   assert.equal(client.requests[1].messages.length, 1);
   assert.match(client.requests[1].messages[0].content, /Inspect main.py/);
   assert.match(client.requests[2].messages.at(-1).content[0].content, /Phase note/);
+});
+
+test('terminal-media style domain cannot recover and execute a pending run_phase call', async () => {
+  const client = new FakeClient([
+    reply('tool_use', [call('disabled-phase', 'run_phase', { brief: 'Do work.' })]),
+    reply('end_turn', [{ type: 'text', text: 'I saw that phases are unavailable.' }]),
+  ]);
+  const events = [];
+  const result = await runAgent({
+    client, model: 'gemma4:e4b', registry: emptyRegistry(), history: [], goal: 'Continue.', enablePhases: false,
+    onEvent: (event, data) => events.push({ event, data }),
+  });
+  assert.equal(result.status, 'completed');
+  assert.equal(events.some(item => item.event === 'phase_started'), false);
+  assert.match(client.requests[1].messages.at(-1).content[0].content, /run_phase is disabled/);
 });
 
 test('halts before a model call beyond the task step budget', async () => {

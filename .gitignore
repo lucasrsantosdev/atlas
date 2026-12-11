@@ -385,3 +385,7 @@ __pycache__/
 # Runtime abaixo de src e codigo-fonte, nao estado local.
 !/src/atlas/models/runtime/
 !/src/atlas/models/runtime/*.py
+
+# ATLAS V0 - Local runtime and security
+.env.local
+.env.*.local

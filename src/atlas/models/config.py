@@ -1,4 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
+
+from atlas.paths import resource_root
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +33,7 @@ class ModelsConfig:
 
 
 def _project_root() -> Path:
-    return Path(__file__).resolve().parents[3]
+    return resource_root()
 
 
 def default_models_config_path() -> Path:

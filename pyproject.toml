@@ -26,7 +26,23 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[project.optional-dependencies]
+hardening = ["psycopg[binary]>=3.2,<4", "PyJWT[crypto]>=2.10,<3"]
+enterprise = [
+    "PyMuPDF>=1.24",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+]
+vector = ["qdrant-client>=1.12,<2"]
+reranker = ["sentence-transformers>=3.4,<6"]
+
 [dependency-groups]
 dev = [
     "pytest>=9.1.1",
+]
+
+[tool.setuptools.package-data]
+atlas = [
+    "_defaults/config/*.yaml",
+    "_defaults/config/identity/*.yaml",
 ]

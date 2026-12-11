@@ -4,8 +4,19 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCodingTools, resolveWorkspacePath } from '../src/coding-tools.mjs';
+import { createDomain } from '../src/domains.mjs';
 import { compactMessages, fitToolResult } from '../src/context.mjs';
 import { ToolRegistry, validateInputSchema } from '../src/tool-registry.mjs';
+
+test('terminal-media domain exposes only terminal and image viewing', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'atlas-terminal-media-'));
+  try {
+    const { registry, browser } = createDomain({ domain: 'terminal-media', workspace: root });
+    assert.equal(browser, null);
+    assert.deepEqual(registry.values().map(tool => tool.name), ['run_command', 'view_image']);
+    assert.deepEqual(registry.schemas({ includePhases: true }).map(tool => tool.name), ['run_command', 'view_image']);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});
 
 test('rejects paths that escape the workspace', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ollama-agent-root-'));

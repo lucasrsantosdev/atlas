@@ -1750,3 +1750,56 @@ body { overflow: hidden; }
 .memory-item-actions .secondary-action { padding: 6px 9px; }
 .project-notes-editor { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 @media (max-width: 600px) { .memory-form-grid { grid-template-columns: 1fr; } }
+
+/* ATLAS V0 - Composer layout fix */
+
+.workspace > .chat-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.workspace > .chat-scroll .chat-content {
+    padding-bottom: 24px;
+}
+
+.workspace > .composer {
+    position: relative;
+    inset: auto;
+    flex: 0 0 auto;
+    margin: 8px 18px 14px;
+    min-width: 0;
+    background: #101213;
+}
+
+.workspace > .composer::before {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .workspace > .composer {
+        margin: 8px 10px 10px;
+    }
+}
+
+@media (max-height: 650px) {
+    .project-header {
+        min-height: 0;
+    }
+
+    .project-identity {
+        height: 76px;
+    }
+
+    .project-tabs {
+        height: 42px;
+    }
+
+    .workspace > .composer {
+        min-height: 100px;
+    }
+
+    .workspace > .composer textarea {
+        height: 40px;
+    }
+}

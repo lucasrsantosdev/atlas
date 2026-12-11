@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from typing import Any
 
@@ -13,6 +13,7 @@ from atlas.memory.models import (
     MemoryVerification,
 )
 from atlas.memory.store import JsonlMemoryStore
+from atlas.memory.sqlite_store import SqliteMemoryStore
 
 
 class MemoryService:
@@ -29,7 +30,7 @@ class MemoryService:
 
     def __init__(
         self,
-        store: JsonlMemoryStore | None = None,
+        store: JsonlMemoryStore | SqliteMemoryStore | None = None,
         authorization_policy: MemoryAuthorizationPolicy | None = None,
     ) -> None:
         self.store = store or JsonlMemoryStore()

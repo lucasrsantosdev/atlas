@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from atlas.paths import resource_root
+
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +15,7 @@ class AtlasIdentityError(RuntimeError):
 
 
 def _project_root() -> Path:
-    return Path(__file__).resolve().parents[3]
+    return resource_root()
 
 
 def identity_config_dir() -> Path:

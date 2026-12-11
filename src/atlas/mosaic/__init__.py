@@ -1,4 +1,4 @@
-﻿from atlas.mosaic.models import (
+from atlas.mosaic.models import (
     CapabilityType,
     ContextItem,
     IntentType,
@@ -7,6 +7,7 @@
     MosaicResult,
 )
 from atlas.mosaic.service import MosaicService
+from atlas.mosaic.planning import ExecutionPlan, PlanRisk, PlanStep
 
 __all__ = [
     "CapabilityType",
@@ -16,4 +17,7 @@ __all__ = [
     "MosaicRequest",
     "MosaicResult",
     "MosaicService",
+    "ExecutionPlan",
+    "PlanRisk",
+    "PlanStep",
 ]
