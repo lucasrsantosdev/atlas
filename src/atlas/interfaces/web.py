@@ -12,6 +12,12 @@ from pydantic import BaseModel, Field
 from atlas.__main__ import build_atlas
 from atlas.paths import data_root
 from atlas.interfaces.workspace_store import WorkspaceStore
+from atlas.interfaces.project_context import (
+    ProjectContextStore,
+    MemoryCreate,
+    MemoryUpdate,
+    AgentConfigUpdate,
+)
 from atlas.models.router import ModelRouterError
 from atlas.models.runtime import OllamaRuntime
 from atlas.memory import ConversationRole, SessionMemory
@@ -282,9 +288,14 @@ def chat(conversation_id: str, payload: ChatMessage):
                 content=turn["content"],
             )
 
+        project_context = ProjectContextStore(
+            get_workspace_store()
+        ).build_context(conversation["project_id"], message)
+
         result = get_atlas().process_message(
             message,
             session_memory=memory,
+            project_context=project_context,
         )
 
         return get_workspace_store().append_turn(
@@ -292,3 +303,79 @@ def chat(conversation_id: str, payload: ChatMessage):
             message,
             result.response,
         )
+
+
+def get_project_context_store():
+    return ProjectContextStore(get_workspace_store())
+
+
+@app.get("/memories")
+def list_memories(project_id: str):
+    with lock:
+        try:
+            return get_project_context_store().list_memories(project_id)
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+
+
+@app.post("/memories")
+def create_memory(payload: MemoryCreate):
+    with lock:
+        try:
+            return get_project_context_store().create_memory(payload)
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+
+
+@app.get("/memories/{memory_id}")
+def get_memory(memory_id: str):
+    with lock:
+        try:
+            return get_project_context_store().get_memory(memory_id)
+        except KeyError:
+            raise HTTPException(404, "Memoria nao encontrada")
+
+
+@app.patch("/memories/{memory_id}")
+def update_memory(memory_id: str, payload: MemoryUpdate):
+    with lock:
+        try:
+            return get_project_context_store().update_memory(
+                memory_id, payload
+            )
+        except KeyError:
+            raise HTTPException(404, "Memoria nao encontrada")
+        except ValueError:
+            raise HTTPException(400, "Dados ou escopo invalidos")
+
+
+@app.delete("/memories/{memory_id}")
+def delete_memory(memory_id: str):
+    with lock:
+        try:
+            get_project_context_store().delete_memory(memory_id)
+            return {"deleted": True}
+        except KeyError:
+            raise HTTPException(404, "Memoria nao encontrada")
+
+
+@app.get("/projects/{project_id}/agent-config")
+def get_agent_config(project_id: str):
+    with lock:
+        try:
+            return get_project_context_store().get_config(project_id)
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+
+
+@app.put("/projects/{project_id}/agent-config")
+def save_agent_config(project_id: str, payload: AgentConfigUpdate):
+    with lock:
+        try:
+            return get_project_context_store().save_config(
+                project_id, payload
+            )
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except ValueError:
+            raise HTTPException(400, "Configuracao invalida")
