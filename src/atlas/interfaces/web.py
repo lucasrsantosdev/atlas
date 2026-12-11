@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from atlas.__main__ import build_atlas
 from atlas.paths import data_root
 from atlas.interfaces.workspace_store import WorkspaceStore
+from atlas.interfaces import project_artifacts
 from atlas.interfaces.project_context import (
     ProjectContextStore,
     MemoryCreate,
@@ -379,3 +380,58 @@ def save_agent_config(project_id: str, payload: AgentConfigUpdate):
             raise HTTPException(404, "Projeto nao encontrado")
         except ValueError:
             raise HTTPException(400, "Configuracao invalida")
+
+
+@app.get("/projects/{project_id}/artifacts")
+def list_project_artifacts(project_id: str):
+    with lock:
+        try:
+            return project_artifacts.inventory(
+                get_workspace_store(), project_id
+            )
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except (OSError, RuntimeError, ValueError):
+            raise HTTPException(400, "Workspace invalido")
+
+
+@app.get("/projects/{project_id}/artifacts/excerpt")
+def read_project_artifact(
+    project_id: str,
+    path: str,
+    start_line: int = 1,
+    max_lines: int = 200,
+):
+    with lock:
+        try:
+            return project_artifacts.excerpt(
+                get_workspace_store(),
+                project_id,
+                path,
+                start_line,
+                max_lines,
+            )
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except (OSError, RuntimeError, ValueError):
+            raise HTTPException(400, "Arquivo ou caminho invalido")
+
+
+@app.get("/projects/{project_id}/artifacts/search")
+def search_project_artifacts(
+    project_id: str,
+    q: str,
+    max_results: int = 10,
+):
+    with lock:
+        try:
+            return project_artifacts.search_files(
+                get_workspace_store(),
+                project_id,
+                q,
+                max_results,
+            )
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except (OSError, RuntimeError, ValueError):
+            raise HTTPException(400, "Pesquisa invalida")
