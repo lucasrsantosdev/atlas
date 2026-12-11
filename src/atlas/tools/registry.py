@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Callable
@@ -17,6 +17,7 @@ class ToolManifest:
     permission: Permission
     risk: RiskLevel = RiskLevel.LOW
     side_effects: bool = False
+    schema: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ class ToolRegistry:
 
         if (
             decision.requires_confirmation
-            and not confirmed
+            and confirmed is not True
         ):
             return ToolResult(
                 success=False,

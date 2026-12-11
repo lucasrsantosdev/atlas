@@ -22,8 +22,39 @@ class MCPServer:
   if self.transport is None:self.transport=InProcessTransport(self.tools)
 class MCPClient:
  def __init__(self):self._servers={}
+ def _local_tools(self, server):
+  if type(server.transport) is not InProcessTransport:
+   raise PermissionError('Only in-process MCP is enabled')
+  tools = dict(server.transport.list_tools())
+  if any(
+   not isinstance(n, str) or not n.strip() or not callable(fn)
+   for n, fn in tools.items()
+  ):
+   raise ValueError('Invalid MCP tool registration')
+  return tools
+
  def register_server(self,server):
-  info=server.transport.initialize();server.metadata.update(info);server.tools=dict(server.transport.list_tools());self._servers[server.name]=server
+  if not isinstance(server.name, str) or not server.name.strip() or '.' in server.name:
+   raise ValueError('Invalid MCP server name')
+  if server.name in self._servers:
+   raise ValueError('Duplicate MCP server')
+  tools = self._local_tools(server)
+  info = server.transport.initialize()
+  server.metadata.update(info)
+  server.tools = tools
+  self._servers[server.name] = server
+
+ def local_binding(self, qualified_name):
+  server_name, tool_name = qualified_name.split('.', 1)
+  server = self._servers[server_name]
+  if not server.healthy:
+   raise RuntimeError('MCP server unavailable')
+  if type(server.transport) is not InProcessTransport:
+   raise PermissionError('External transport denied')
+  handler = server.tools[tool_name]
+  if server.transport.tools.get(tool_name) is not handler:
+   raise PermissionError('MCP tool changed; registration required')
+  return server, server.transport, handler
  def unregister_server(self,name):
   s=self._servers.pop(name,None)
   if s:s.transport.close()
@@ -35,7 +66,14 @@ class MCPClient:
   s=self._servers[server_name]
   if not s.healthy:raise RuntimeError(f'MCP server unavailable: {server_name}')
   if tool_name not in s.tools:raise KeyError(qualified_name)
-  return s.transport.call(tool_name,arguments)
+  _, _, handler = self.local_binding(qualified_name)
+  return handler(**arguments)
  def disconnect(self,name):self._servers[name].healthy=False
  def reconnect(self,name):
-  s=self._servers[name];s.metadata.update(s.transport.initialize());s.tools=dict(s.transport.list_tools());s.healthy=True;return True
+  s = self._servers[name]
+  s.healthy = False
+  tools = self._local_tools(s)
+  s.metadata.update(s.transport.initialize())
+  s.tools = tools
+  s.healthy = True
+  return True
