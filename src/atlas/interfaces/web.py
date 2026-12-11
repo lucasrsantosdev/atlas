@@ -1,15 +1,17 @@
 """Interface HTTP do ATLAS.IA; utiliza exclusivamente o Core oficial."""
 
-from copy import deepcopy
-from datetime import datetime, timezone
+import sqlite3
+from functools import lru_cache
+from pathlib import Path
 from threading import RLock
-from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from atlas.__main__ import build_atlas
+from atlas.paths import data_root
+from atlas.interfaces.workspace_store import WorkspaceStore
 from atlas.models.router import ModelRouterError
 from atlas.models.runtime import OllamaRuntime
 from atlas.memory import ConversationRole, SessionMemory
@@ -25,7 +27,13 @@ app.add_middleware(
 
 lock = RLock()
 atlas_instance = None
-conversations = {}
+@lru_cache(maxsize=4)
+def _workspace_store(root):
+    return WorkspaceStore(root)
+
+
+def get_workspace_store():
+    return _workspace_store(Path(data_root()) / "data" / "web_workspace")
 
 
 def get_atlas():
@@ -118,56 +126,138 @@ def get_model(model_id: str):
     raise HTTPException(404, "Modelo nao encontrado")
 
 
+class ProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    workspace: str | None = Field(default=None, max_length=500)
+    metadata: dict = Field(default_factory=dict)
+    state: dict = Field(default_factory=dict)
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    metadata: dict | None = None
+    state: dict | None = None
+
+
+class ConversationUpdate(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    model_id: str | None = None
+
+
 @app.get("/projects")
 def projects():
-    return [{
-        "id": "atlas",
-        "name": "ATLAS.IA",
-        "description": "Projeto oficial de inteligencia artificial brasileira",
-    }]
+    with lock:
+        return get_workspace_store().list_projects()
 
 
 @app.get("/projects/{project_id}")
 def project(project_id: str):
-    if project_id != "atlas":
-        raise HTTPException(404, "Projeto nao encontrado")
-    return projects()[0]
+    with lock:
+        try:
+            return get_workspace_store().get_project(project_id)
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+
+
+@app.post("/projects")
+def create_project(payload: ProjectCreate):
+    with lock:
+        try:
+            # Client-supplied workspace paths are not trusted.
+            return get_workspace_store().create_project(
+                name=payload.name,
+                description=payload.description,
+                metadata=payload.metadata,
+                state=payload.state,
+            )
+        except (ValueError, TypeError):
+            raise HTTPException(400, "Dados de projeto invalidos")
+
+
+@app.patch("/projects/{project_id}")
+def update_project(project_id: str, payload: ProjectUpdate):
+    changes = payload.model_dump(exclude_unset=True)
+
+    changes = {
+        key: value for key, value in changes.items()
+        if value is not None or key == "description"
+    }
+
+    with lock:
+        try:
+            return get_workspace_store().update_project(project_id, changes)
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except (ValueError, TypeError):
+            raise HTTPException(400, "Dados de projeto invalidos")
+
+
+@app.delete("/projects/{project_id}")
+def delete_project(project_id: str):
+    with lock:
+        try:
+            get_workspace_store().delete_project(project_id)
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except (ValueError, sqlite3.IntegrityError):
+            raise HTTPException(409, "Projeto protegido ou com conversas")
+
+        return {"deleted": True}
 
 
 @app.get("/conversations")
 def list_conversations():
     with lock:
-        return deepcopy(list(conversations.values()))
+        return get_workspace_store().list_conversations()
 
 
 @app.post("/conversations")
 def create_conversation(payload: ConversationCreate):
-
     if payload.model_id not in (None, "primary"):
         raise HTTPException(400, "Modelo nao configurado")
 
     with lock:
-        cid = str(uuid4())
-        conversation = {
-            "id": cid,
-            "project_id": payload.project_id or "atlas",
-            "title": payload.title or "Nova conversa",
-            "model_id": "primary",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-            "messages": [],
-        }
-        conversations[cid] = conversation
-        return deepcopy(conversation)
+        pid = str(payload.project_id) if payload.project_id is not None else "atlas"
+
+        try:
+            get_workspace_store().get_project(pid)
+
+            return get_workspace_store().create_conversation(
+                pid,
+                payload.title or "Nova conversa",
+            )
+        except KeyError:
+            raise HTTPException(404, "Projeto nao encontrado")
+        except ValueError:
+            raise HTTPException(400, "Titulo invalido")
 
 
 @app.get("/conversations/{conversation_id}")
 def get_conversation(conversation_id: str):
     with lock:
-        conversation = conversations.get(conversation_id)
-        if conversation is None:
+        try:
+            return get_workspace_store().get_conversation(conversation_id)
+        except KeyError:
             raise HTTPException(404, "Conversa nao encontrada")
-        return deepcopy(conversation)
+
+
+@app.patch("/conversations/{conversation_id}")
+def update_conversation(conversation_id: str, payload: ConversationUpdate):
+    if payload.model_id not in (None, "primary"):
+        raise HTTPException(400, "Modelo nao configurado")
+
+    with lock:
+        try:
+            return get_workspace_store().update_conversation(
+                conversation_id,
+                title=payload.title,
+            )
+        except KeyError:
+            raise HTTPException(404, "Conversa nao encontrada")
+        except ValueError:
+            raise HTTPException(400, "Titulo invalido")
 
 
 @app.get("/conversations/{conversation_id}/messages")
@@ -177,18 +267,13 @@ def get_messages(conversation_id: str):
 
 @app.post("/conversations/{conversation_id}/chat")
 def chat(conversation_id: str, payload: ChatMessage):
-
     message = payload.content.strip()
-    if not message:
-        raise HTTPException(400, "Mensagem vazia")
+
+    if not message or len(message) > 32000:
+        raise HTTPException(400, "Mensagem vazia ou acima do limite")
 
     with lock:
-        if conversation_id not in conversations:
-            raise HTTPException(404, "Conversa nao encontrada")
-
-        conversation = conversations[conversation_id]
-
-        # Each request uses only the history of its own conversation.
+        conversation = get_conversation(conversation_id)
         memory = SessionMemory(max_turns=20)
 
         for turn in conversation["messages"][-20:]:
@@ -197,33 +282,13 @@ def chat(conversation_id: str, payload: ChatMessage):
                 content=turn["content"],
             )
 
-        atlas = get_atlas()
-
-        result = atlas.process_message(
+        result = get_atlas().process_message(
             message,
             session_memory=memory,
         )
 
-        response = result.response
-
-        user_message = {
-            "id": str(uuid4()),
-            "role": "user",
-            "content": message,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-
-        assistant_message = {
-            "id": str(uuid4()),
-            "role": "assistant",
-            "content": response,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-
-        conversations[conversation_id]["messages"].extend(
-            [user_message, assistant_message]
+        return get_workspace_store().append_turn(
+            conversation_id,
+            message,
+            result.response,
         )
-
-        conversation["updated_at"] = datetime.now(timezone.utc).isoformat()
-
-        return deepcopy(assistant_message)

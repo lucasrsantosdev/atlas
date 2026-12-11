@@ -71,8 +71,9 @@ def test_no_router(monkeypatch):
     assert web.models() == []
 
 
-def test_conversation_model(monkeypatch):
-    monkeypatch.setattr(web, "conversations", {})
+def test_conversation_model(monkeypatch, tmp_path):
+    store = web.WorkspaceStore(tmp_path)
+    monkeypatch.setattr(web, "get_workspace_store", lambda: store)
 
     conversation = web.create_conversation(
         web.ConversationCreate(

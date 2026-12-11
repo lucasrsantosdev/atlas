@@ -10,7 +10,7 @@ from atlas.models.router import ModelRouterError
 
 
 @pytest.fixture
-def environment(monkeypatch):
+def environment(monkeypatch, tmp_path):
     prompts = []
 
     class Router:
@@ -23,7 +23,8 @@ def environment(monkeypatch):
     atlas.model_router = Router()
     atlas.session_memory = SessionMemory()
 
-    monkeypatch.setattr(web, "conversations", {})
+    store = web.WorkspaceStore(tmp_path)
+    monkeypatch.setattr(web, "get_workspace_store", lambda: store)
     monkeypatch.setattr(web, "get_atlas", lambda: atlas)
 
     return atlas, prompts
