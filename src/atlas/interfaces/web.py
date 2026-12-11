@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from atlas.__main__ import build_atlas
+from atlas.models.router import ModelRouterError
 
 app = FastAPI(title="ATLAS.IA", version="0.1.0")
 
@@ -35,6 +36,7 @@ def get_atlas():
 class ConversationCreate(BaseModel):
     project_id: str | int | None = None
     title: str | None = None
+    model_id: str | int | None = None
 
 
 class ChatMessage(BaseModel):
@@ -59,7 +61,23 @@ def health():
 
 @app.get("/models")
 def models():
-    return [{"id": "primary", "name": "Atlas — Ollama", "provider": "ollama"}]
+    router = get_atlas().model_router
+
+    if router is None:
+        return []
+
+    try:
+        route = router.get_route("primary")
+    except ModelRouterError:
+        return []
+
+    return [{
+        "id": "primary",
+        "name": f"Atlas - {route.model_name}",
+        "model_name": route.model_name,
+        "provider": route.runtime.provider,
+        "enabled": True,
+    }]
 
 
 @app.get("/models/status")
@@ -92,12 +110,17 @@ def list_conversations():
 @app.post("/conversations")
 def create_conversation(payload: ConversationCreate):
     global active_conversation_id
+
+    if payload.model_id not in (None, "primary"):
+        raise HTTPException(400, "Modelo nao configurado")
+
     with lock:
         cid = str(uuid4())
         conversation = {
             "id": cid,
             "project_id": payload.project_id or "atlas",
             "title": payload.title or "Nova conversa",
+            "model_id": "primary",
             "messages": [],
         }
         conversations[cid] = conversation

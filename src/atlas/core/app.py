@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from atlas.core.config import AtlasConfig
@@ -520,6 +521,12 @@ class Atlas:
         return self.model_router.generate(
             prompt,
             role=role,
-            system_prompt=self.identity_context,
+            system_prompt=(
+                f"{self.identity_context}\n\n"
+                "Data e hora atuais do computador: "
+                f"{datetime.now().astimezone().isoformat(timespec='seconds')}.\n"
+                "Use essa referencia temporal para responder sobre a data atual. "
+                "Nao invente noticias ou eventos."
+            ),
         )
 
