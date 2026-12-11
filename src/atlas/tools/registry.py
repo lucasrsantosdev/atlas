@@ -26,97 +26,117 @@ class ToolResult:
     output: str
 
 
+
 class ToolRegistry:
-    """
-    Registro central de ferramentas do Atlas.
+    """Policy-gated tool execution."""
 
-    Nenhuma ferramenta registrada aqui deverá
-    executar sem passar pelo PolicyEngine.
-    """
-
-    def __init__(
-        self,
-        policy: PolicyEngine,
-    ) -> None:
+    def __init__(self, policy: PolicyEngine):
         self.policy = policy
+        self._tools = {}
 
-        self._tools: dict[
-            str,
-            tuple[
-                ToolManifest,
-                Callable[..., ToolResult],
-            ],
-        ] = {}
+    def register(self, manifest, handler):
 
-    def register(
-        self,
-        manifest: ToolManifest,
-        handler: Callable[..., ToolResult],
-    ) -> None:
-        self._tools[
-            manifest.name
-        ] = (
-            manifest,
-            handler,
-        )
+        if manifest.name in self._tools:
+            raise ValueError("Duplicate tool registration")
+
+        if not callable(handler):
+            raise TypeError("Tool handler must be callable")
+
+        self._tools[manifest.name] = (manifest, handler)
 
     def execute(
         self,
-        name: str,
+        name,
         *,
-        confirmed: bool = False,
+        confirmed=False,
+        approval_token=None,
         **kwargs,
-    ) -> ToolResult:
-
+    ):
         if name not in self._tools:
-            return ToolResult(
-                success=False,
-                output=f"Unknown tool: {name}",
-            )
+            return ToolResult(False, f"Unknown tool: {name}")
 
-        manifest, handler = self._tools[
-            name
-        ]
+        manifest, handler = self._tools[name]
 
         decision = self.policy.evaluate(
             manifest.permission,
             manifest.risk,
+            scope=name,
         )
 
         if not decision.allowed:
-            return ToolResult(
-                success=False,
-                output=decision.reason,
-            )
+            return ToolResult(False, decision.reason)
 
-        if (
+        strict = self.policy.strict_approvals
+
+        needs_approval = (
             decision.requires_confirmation
-            and confirmed is not True
-        ):
-            return ToolResult(
-                success=False,
-                output=(
-                    "explicit confirmation required"
-                ),
-            )
+            or (strict and manifest.side_effects)
+        )
+
+        if approval_token is not None:
+
+            try:
+                approved = self.policy.consume_approval(
+                    approval_token,
+                    manifest.permission,
+                    name,
+                    arguments=kwargs,
+                )
+            except (ValueError, TypeError):
+                approved = False
+
+            if not approved:
+                return ToolResult(False, "Invalid approval token")
+
+        elif needs_approval:
+
+            if strict or confirmed is not True:
+                return ToolResult(
+                    False,
+                    "explicit confirmation required",
+                )
+
+        # Audit only operation metadata, never argument values.
+        self.policy.audit.record(
+            event="tool_start",
+            tool=name,
+            side_effects=manifest.side_effects,
+        )
 
         try:
-            return handler(
-                **kwargs
-            )
+            result = handler(**kwargs)
+
+            if not isinstance(result, ToolResult):
+                result = ToolResult(True, str(result))
 
         except Exception as exc:
-            return ToolResult(
-                success=False,
-                output=f"tool failed: {exc}",
+
+            self.policy.audit.record(
+                event="tool_error",
+                tool=name,
+                error=type(exc).__name__,
             )
 
-    def manifests(
-        self,
-    ) -> tuple[ToolManifest, ...]:
+            message = (
+                "tool execution failed"
+                if strict
+                else f"tool failed: {exc}"
+            )
 
-        return tuple(
-            value[0]
-            for value
-            in self._tools.values()
+            return ToolResult(False, message)
+
+        self.policy.audit.record(
+            event="tool_end",
+            tool=name,
+            success=result.success,
         )
+
+        return result
+
+    def manifests(self):
+        return tuple(
+            value[0] for value in self._tools.values()
+        )
+
+    def has(self, name):
+        return name in self._tools
