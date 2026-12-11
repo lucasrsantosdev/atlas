@@ -128,6 +128,455 @@ A internet poderá ampliar suas capacidades.
 
 ---
 
+---
+
+# 🧠 ATLAS.IA — Três soluções, um ecossistema
+
+O ATLAS.IA evolui através de três soluções complementares,
+desenvolvidas para diferentes necessidades humanas, educacionais,
+científicas e empresariais.
+
+| Solução | Público | Objetivo |
+|---|---|---|
+| 🔵 Atlas Education | Estudantes e instituições de ensino | Educação e desenvolvimento humano |
+| 🔴 Atlas Research | Professores, universidades e pesquisadores | Pesquisa científica e experimentação |
+| 🤖 Atlas Enterprise | Empresas e equipes técnicas | Agentes inteligentes e automação |
+
+As três soluções compartilham a filosofia do ATLAS.IA:
+identidade, modularidade, privacidade, autonomia, inteligência
+local e arquitetura Offline First.
+
+---
+
+# 🔵 ATLAS EDUCATION — Atlas Azul
+
+### Inteligência artificial para educação e desenvolvimento humano
+
+O Atlas Azul foi concebido para apoiar estudantes, professores,
+escolas e instituições de ensino na construção do conhecimento
+e no desenvolvimento da autonomia intelectual.
+
+Seu objetivo não é simplesmente entregar respostas, mas estimular
+a compreensão, a curiosidade, o pensamento crítico e a capacidade
+de resolver problemas.
+
+## Objetivos
+
+- Aprendizagem personalizada.
+- Apoio pedagógico aos professores.
+- Desenvolvimento do raciocínio lógico.
+- Ensino de programação, matemática e ciências.
+- Acompanhamento da evolução educacional.
+- Inclusão digital e acessibilidade.
+- Redução da dependência de serviços externos.
+- Evolução de mecanismos de supervisão educacional.
+
+## Público-alvo
+
+- Ensino fundamental.
+- Ensino médio.
+- Ensino técnico.
+- Instituições educacionais.
+- Professores e estudantes.
+
+O Atlas Educacional deverá evoluir para oferecer experiências
+adequadas a diferentes faixas etárias, respeitando o desenvolvimento
+cognitivo e a autonomia de cada estudante.
+
+> Quanto mais uma pessoa aprender com Atlas, mais capaz deverá
+> se tornar de pensar sem Atlas.
+
+<div align="center">
+
+<img src="assets/branding/atlas%20azul.png"
+     alt="Atlas Education — Interface educacional"
+     width="1000">
+
+</div>
+
+## 🚀 Executar o Atlas Azul
+
+### Modelo recomendado
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+### Terminal 1 — Ollama
+
+```powershell
+ollama serve
+```
+
+### Terminal 2 — Backend Python
+
+Na raiz do repositório:
+
+```powershell
+$Python = "$PWD\.venv\Scripts\python.exe"
+
+if (-not (Test-Path $Python)) {
+    $Python = "$env:USERPROFILE\ATLAS_FERNANDO_20261209_121232\.venv\Scripts\python.exe"
+}
+
+if (-not (Test-Path $Python)) {
+    throw "Instale primeiro as dependencias Python."
+}
+
+$env:PYTHONPATH = "$PWD\src"
+$env:ATLAS_DATA_DIR = "$env:LOCALAPPDATA\AtlasV0"
+
+Remove-Item Env:ATLAS_CONFIG -ErrorAction SilentlyContinue
+
+& $Python -m uvicorn atlas.interfaces.web:app --app-dir src --host 127.0.0.1 --port 8000
+```
+
+### Terminal 3 — Frontend
+
+```powershell
+cd integrations/atlas-web/frontend
+
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+**Acesso:** http://127.0.0.1:5173
+
+---
+
+# 🔴 ATLAS RESEARCH — Atlas Vermelho
+
+### Inteligência artificial para ciência, pesquisa e experimentação
+
+O Atlas Vermelho, integrado às capacidades do Mosaic e RAGNES,
+foi concebido como um ambiente de pesquisa, experimentação
+e desenvolvimento científico assistido por inteligência artificial.
+
+Seu objetivo é oferecer aos pesquisadores um espaço organizado
+para investigar problemas, formular hipóteses, analisar informações,
+construir projetos e preservar o contexto de suas pesquisas.
+
+## Objetivos
+
+- Pesquisa científica assistida por IA.
+- Formulação e investigação de hipóteses.
+- Organização de projetos científicos.
+- Memória persistente por projeto.
+- Recuperação contextual de conhecimento.
+- Pesquisa e leitura de documentos com RAGNES.
+- Configuração de instruções e habilidades.
+- Experimentação com diferentes modelos de linguagem.
+- Análise e acompanhamento de tarefas.
+- Desenvolvimento de provas de conceito.
+- Apoio à inovação tecnológica.
+
+## Público-alvo
+
+- Professores universitários.
+- Universidades.
+- Pesquisadores.
+- Laboratórios científicos.
+- Engenheiros.
+- Cientistas de dados.
+- Centros de inovação.
+- Parques tecnológicos.
+
+O Atlas Research deverá permitir a avaliação de diferentes
+modelos de inteligência artificial, incluindo variantes
+experimentais, em ambientes de pesquisa supervisionada.
+
+A flexibilidade dos modelos não elimina as responsabilidades
+éticas, científicas e operacionais dos pesquisadores.
+
+<div align="center">
+
+<img src="assets/branding/atlas%20vermelho.png"
+     alt="Atlas Research — Interface experimental Mosaic"
+     width="1000">
+
+</div>
+
+## 🚀 Executar o Atlas Vermelho
+
+### Terminal 1 — Ollama
+
+Caso ainda não esteja ativo:
+
+```powershell
+ollama serve
+```
+
+### Terminal 2 — Backend Python
+
+O Atlas Vermelho utiliza o mesmo backend do Atlas Azul.
+
+Execute o comando de inicialização do backend apresentado
+na seção Atlas Education.
+
+Caso o backend já esteja funcionando na porta 8000,
+não é necessário iniciar outra instância.
+
+### Terminal 3 — Frontend Mosaic
+
+Na raiz do repositório:
+
+```powershell
+cd integrations/mosaic/frontend
+
+npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
+```
+
+**Acesso:** http://127.0.0.1:5174
+
+### Configuração do modelo
+
+O modelo utilizado pelo Core Python está definido em:
+
+```text
+config/models.yaml
+```
+
+Para alterar o modelo:
+
+1. Encerre o backend Python.
+2. Abra o arquivo `config/models.yaml`.
+3. Altere o campo `name` do modelo `primary`.
+4. Inicie novamente o backend.
+5. Atualize a interface e crie uma nova conversa.
+
+Na V0, essa configuração também afeta o Atlas Azul.
+A seleção independente de modelos no Mosaic permanece
+como uma evolução planejada.
+
+---
+
+# 🤖 ATLAS ENTERPRISE — Agent Harness
+
+### Agentes inteligentes, produtividade e automação empresarial
+
+O Atlas Enterprise incorpora o Agent Harness desenvolvido
+pelo Igor como uma frente de evolução da arquitetura do ATLAS.IA.
+
+Sua proposta é ampliar a inteligência artificial para além
+da conversa convencional, permitindo a utilização de agentes
+capazes de planejar tarefas, utilizar ferramentas autorizadas,
+analisar problemas e apoiar atividades profissionais.
+
+## Objetivos
+
+- Desenvolvimento de agentes inteligentes.
+- Automação de processos empresariais.
+- Desenvolvimento e análise de código.
+- Assistência à engenharia de software.
+- Análise de dados.
+- Planejamento e execução assistida de tarefas.
+- Utilização de ferramentas com controle de permissões.
+- Organização de projetos profissionais.
+- Integração futura com sistemas corporativos.
+- Redução da dependência de APIs externas.
+- Processamento local de informações.
+- Experimentação com diferentes modelos de IA.
+
+## Público-alvo
+
+- Empresas.
+- Desenvolvedores.
+- Engenheiros de dados.
+- Cientistas de dados.
+- Equipes de tecnologia.
+- Consultorias.
+- Startups.
+- Indústrias.
+- Equipes de automação e inovação.
+
+## Modos de operação
+
+| Modo | Objetivo |
+|---|---|
+| Chat | Conversação, análise e assistência intelectual |
+| Agente | Planejamento e utilização de ferramentas autorizadas |
+| Local | Inferência utilizando modelos instalados no computador |
+
+O Agent Harness representa uma das principais frentes
+de evolução do Atlas para aplicações empresariais e agentes
+inteligentes.
+
+<div align="center">
+
+<img src="assets/branding/atlas%20agentes.png"
+     alt="Atlas Enterprise — Agent Harness"
+     width="1000">
+
+</div>
+
+## 🚀 Executar o Atlas Enterprise
+
+### Terminal 1 — Ollama
+
+Caso ainda não esteja ativo:
+
+```powershell
+ollama serve
+```
+
+### Instalar os modelos
+
+Em outro terminal:
+
+#### Gemma original — modelo convencional
+
+```powershell
+ollama pull gemma4:e4b
+```
+
+#### Gemma Heretic — variante experimental
+
+Modelo de terceiros com alinhamento modificado,
+destinado à avaliação científica supervisionada.
+
+```powershell
+ollama pull igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M
+```
+
+#### Qwen — modelo leve
+
+```powershell
+ollama pull qwen2.5:3b
+```
+
+Confira os modelos instalados:
+
+```powershell
+ollama list
+```
+
+### Terminal 2 — Backend e frontend do Agent Harness
+
+Na raiz do repositório:
+
+```powershell
+cd integrations/atlas-harness
+
+npm.cmd run web
+```
+
+O Agent Harness possui servidor Node.js e frontend próprios.
+Não depende do backend Python para execução isolada.
+
+**Acesso:** http://127.0.0.1:4173
+
+## 🔄 Alternar entre os modelos
+
+O Agent Harness permite selecionar diretamente os modelos
+disponíveis no Ollama, sem reiniciar seu backend.
+
+| Modelo | Finalidade |
+|---|---|
+| `gemma4:e4b` | Modelo original, com alinhamento convencional |
+| `igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M` | Variante experimental para pesquisa |
+| `qwen2.5:3b` | Modelo leve para conversação e estudos |
+
+### Selecionar o modelo original
+
+1. Acesse o Agent Harness.
+2. Clique em **Nova conversa**.
+3. Selecione o modo **Chat**.
+4. No canto superior direito, escolha `gemma4:e4b`.
+
+### Selecionar o modelo experimental
+
+1. Finalize a geração anterior.
+2. Abra uma nova conversa.
+3. Selecione o modo **Chat**.
+4. Escolha `igorls/gemma-4-E4B-it-heretic-GGUF:Q4_K_M`.
+5. Realize a avaliação em ambiente local supervisionado,
+   sem ferramentas, acesso externo ou dados sensíveis.
+
+### Retornar ao modelo original
+
+Abra uma nova conversa e selecione novamente `gemma4:e4b`.
+
+Não é necessário reinstalar os modelos nem reiniciar o servidor.
+
+> A variante experimental possui alinhamento modificado,
+> mas não representa uma garantia de ausência de restrições.
+> A escolha do modelo não altera as políticas de segurança
+> e as permissões das ferramentas do Atlas.
+
+---
+
+# 🏗️ Arquitetura integrada das três soluções
+
+```mermaid
+flowchart TD
+
+    ATLAS["ATLAS.IA — SYMBIOSIS"]
+
+    ATLAS --> AZUL["Atlas Education"]
+    ATLAS --> VERMELHO["Atlas Research"]
+    ATLAS --> ENTERPRISE["Atlas Enterprise"]
+
+    AZUL --> CORE["Atlas Core — Python / FastAPI"]
+    VERMELHO --> CORE
+    ENTERPRISE --> HARNESS["Agent Harness — Node.js"]
+
+    CORE --> ID["Identidade"]
+    CORE --> MEM["Memória"]
+    CORE --> RAG["Conhecimento / RAGNES"]
+    CORE --> SEC["Segurança"]
+
+    HARNESS --> AGENT["Agentes"]
+    HARNESS --> TOOLS["Ferramentas"]
+    HARNESS --> TASKS["Tarefas"]
+
+    CORE --> OLLAMA["Ollama — Inferência local"]
+    HARNESS --> OLLAMA
+
+    OLLAMA --> QWEN["Qwen"]
+    OLLAMA --> GEMMA["Gemma original"]
+    OLLAMA --> RESEARCH["Gemma experimental"]
+```
+
+## 🌐 Endereços locais
+
+| Serviço | Endereço |
+|---|---|
+| Ollama | http://127.0.0.1:11434 |
+| Atlas Core API | http://127.0.0.1:8000/docs |
+| Atlas Education | http://127.0.0.1:5173 |
+| Atlas Research | http://127.0.0.1:5174 |
+| Atlas Enterprise | http://127.0.0.1:4173 |
+
+## 📚 Instalação completa
+
+Para instalar as dependências e configurar o ambiente Windows,
+consulte:
+
+[Guia de instalação e execução do ATLAS.IA](README_INSTALACAO_atlas_rodar.md)
+
+## 🧪 Status da V0 — Symbiosis
+
+- 403 testes automatizados Python aprovados.
+- 19 testes automatizados Node.js aprovados.
+- 422 testes aprovados no total.
+- Um teste de link simbólico pendente no Windows.
+- Inferência local através do Ollama.
+- Três interfaces de desenvolvimento.
+- Arquitetura modular.
+- Integração das contribuições do Igor e Fernando.
+
+A V0 representa uma plataforma de desenvolvimento,
+pesquisa e demonstração. A homologação empresarial,
+a supervisão educacional, a integração completa dos agentes
+ao Core e os testes funcionais restantes continuam em evolução.
+
+---
+
+**ATLAS.IA — Educação, ciência e inteligência empresarial.**
+
+**Três soluções. Uma identidade. Um ecossistema.**
+
+---
+
 # 🧠 Um Atlas para cada ser humano
 
 A visão de longo prazo do projeto é permitir que cada pessoa possa possuir seu próprio Atlas.
