@@ -1,61 +1,18 @@
-const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-
-function validateType(value, type) {
-  if (type === 'string') return typeof value === 'string';
-  if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
-  if (type === 'integer') return Number.isInteger(value);
-  if (type === 'boolean') return typeof value === 'boolean';
-  if (type === 'object') return isObject(value);
-  if (type === 'array') return Array.isArray(value);
-  return true;
+﻿const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+function matchesType(value,type){const types=Array.isArray(type)?type:[type];return types.some(t=>t==='null'?value===null:t==='object'?isObject(value):t==='array'?Array.isArray(value):t==='integer'?Number.isInteger(value):t==='number'?typeof value==='number'&&Number.isFinite(value):t==='string'?typeof value==='string':t==='boolean'?typeof value==='boolean':true);}
+function validateValue(value,schema,path,root){if(!schema||typeof schema!=='object')return;if(schema.$ref){if(!schema.$ref.startsWith('#/'))throw new Error(`${path}: remote JSON Schema refs are unsupported`);let target=root;for(const part of schema.$ref.slice(2).split('/'))target=target?.[part.replace(/~1/g,'/').replace(/~0/g,'~')];if(!target)throw new Error(`${path}: unresolved schema ref ${schema.$ref}`);validateValue(value,target,path,root);}
+ if(schema.const!==undefined&&value!==schema.const)throw new Error(`${path} must equal ${JSON.stringify(schema.const)}`);if(schema.enum&&!schema.enum.some(v=>JSON.stringify(v)===JSON.stringify(value)))throw new Error(`${path} must match one of the allowed values`);if(schema.type&&!matchesType(value,schema.type))throw new Error(`${path} must have type ${Array.isArray(schema.type)?schema.type.join('|'):schema.type}`);
+ if(typeof value==='string'){if(schema.minLength!==undefined&&value.length<schema.minLength)throw new Error(`${path} is shorter than minLength`);if(schema.maxLength!==undefined&&value.length>schema.maxLength)throw new Error(`${path} exceeds maxLength`);if(schema.pattern&&!new RegExp(schema.pattern).test(value))throw new Error(`${path} does not match pattern`);}
+ if(typeof value==='number'){if(schema.minimum!==undefined&&value<schema.minimum)throw new Error(`${path} is below minimum`);if(schema.maximum!==undefined&&value>schema.maximum)throw new Error(`${path} exceeds maximum`);if(schema.exclusiveMinimum!==undefined&&value<=schema.exclusiveMinimum)throw new Error(`${path} must be greater than exclusiveMinimum`);if(schema.exclusiveMaximum!==undefined&&value>=schema.exclusiveMaximum)throw new Error(`${path} must be less than exclusiveMaximum`);}
+ if(Array.isArray(value)){if(schema.minItems!==undefined&&value.length<schema.minItems)throw new Error(`${path} has too few items`);if(schema.maxItems!==undefined&&value.length>schema.maxItems)throw new Error(`${path} has too many items`);if(schema.uniqueItems&&new Set(value.map(v=>JSON.stringify(v))).size!==value.length)throw new Error(`${path} items must be unique`);if(schema.items)value.forEach((v,i)=>validateValue(v,schema.items,`${path}[${i}]`,root));}
+ if(isObject(value)){if(schema.minProperties!==undefined&&Object.keys(value).length<schema.minProperties)throw new Error(`${path} has too few properties`);if(schema.maxProperties!==undefined&&Object.keys(value).length>schema.maxProperties)throw new Error(`${path} has too many properties`);for(const key of schema.required||[])if(!(key in value))throw new Error(`${path}.${key} is required`);const props=schema.properties||{};for(const [key,v] of Object.entries(value)){if(key in props)validateValue(v,props[key],`${path}.${key}`,root);else if(schema.additionalProperties===false)throw new Error(`${path} contains unexpected field: ${key}`);else if(isObject(schema.additionalProperties))validateValue(v,schema.additionalProperties,`${path}.${key}`,root);}}
+ for(const s of schema.allOf||[])validateValue(value,s,path,root);if(schema.anyOf?.length&&!schema.anyOf.some(s=>{try{validateValue(value,s,path,root);return true;}catch{return false;}}))throw new Error(`${path} does not match anyOf`);if(schema.oneOf?.length&&schema.oneOf.filter(s=>{try{validateValue(value,s,path,root);return true;}catch{return false;}}).length!==1)throw new Error(`${path} must match exactly one oneOf schema`);if(schema.not){try{validateValue(value,schema.not,path,root);throw new Error(`${path} matches forbidden schema`);}catch(e){if(String(e.message).includes('matches forbidden schema'))throw e;}}
 }
-
-export function validateInputSchema(input, schema, path = 'arguments') {
-  if (!isObject(input)) throw new Error(`${path} must be a JSON object`);
-  if (schema?.type && !validateType(input, schema.type)) throw new Error(`${path} must have type ${schema.type}`);
-  for (const key of schema?.required || []) {
-    if (!(key in input)) throw new Error(`${path}.${key} is required`);
-  }
-  const properties = schema?.properties || {};
-  if (schema?.additionalProperties === false) {
-    const unexpected = Object.keys(input).filter(key => !(key in properties));
-    if (unexpected.length) throw new Error(`${path} contains unexpected field(s): ${unexpected.join(', ')}`);
-  }
-  for (const [key, definition] of Object.entries(properties)) {
-    if (key in input && definition?.type && !validateType(input[key], definition.type)) {
-      throw new Error(`${path}.${key} must have type ${definition.type}`);
-    }
-    if (key in input && definition?.enum && !definition.enum.includes(input[key])) {
-      throw new Error(`${path}.${key} must be one of: ${definition.enum.join(', ')}`);
-    }
-  }
-}
-
+export function validateInputSchema(input,schema,path='arguments'){if(!isObject(input))throw new Error(`${path} must be a JSON object`);validateValue(input,schema||{type:'object'},path,schema||{});}
 export class ToolRegistry {
-  #tools = new Map();
-
-  register(tool) {
-    if (!tool || !/^[a-zA-Z0-9_-]{1,80}$/.test(tool.name || '')) throw new Error('Tool needs a valid name');
-    if (this.#tools.has(tool.name)) throw new Error(`Tool already registered: ${tool.name}`);
-    if (typeof tool.description !== 'string' || !tool.description.trim()) throw new Error(`${tool.name} needs a description`);
-    if (!tool.input_schema || typeof tool.execute !== 'function') throw new Error(`${tool.name} needs input_schema and execute`);
-    this.#tools.set(tool.name, Object.freeze({ ...tool }));
-    return this;
-  }
-
-  get(name) { return this.#tools.get(name); }
-  values() { return [...this.#tools.values()]; }
-
-  schemas({ includePhases = false } = {}) {
-    return this.values()
-      .filter(tool => includePhases || tool.name !== 'run_phase')
-      .map(({ name, description, input_schema }) => ({ name, description, input_schema }));
-  }
-
-  async execute(name, input, context) {
-    const tool = this.get(name);
-    if (!tool) throw new Error(`Unknown tool: ${name}`);
-    validateInputSchema(input, tool.input_schema);
-    return tool.execute(input, context);
-  }
+ #tools=new Map();
+ register(tool){if(!tool||!/^[a-zA-Z0-9_-]{1,80}$/.test(tool.name||''))throw new Error('Tool needs a valid name');if(this.#tools.has(tool.name))throw new Error(`Tool already registered: ${tool.name}`);if(typeof tool.description!=='string'||!tool.description.trim())throw new Error(`${tool.name} needs a description`);if(!tool.input_schema||typeof tool.execute!=='function')throw new Error(`${tool.name} needs input_schema and execute`);this.#tools.set(tool.name,Object.freeze({...tool}));return this;}
+ get(name){return this.#tools.get(name);} values(){return [...this.#tools.values()];}
+ schemas({includePhases=false}={}){return this.values().filter(t=>includePhases||t.name!=='run_phase').map(({name,description,input_schema})=>({name,description,input_schema}));}
+ async execute(name,input,context){const tool=this.get(name);if(!tool)throw new Error(`Unknown tool: ${name}`);validateInputSchema(input,tool.input_schema);return tool.execute(input,context);}
 }

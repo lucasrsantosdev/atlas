@@ -1,0 +1,26 @@
+{
+  "skill_name": "skill-creator",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Transforme o procedimento que acabamos de definir em uma Skill reutilizável, com gatilhos claros, SKILL.md e casos de avaliação.",
+      "expected_output": "Uma Skill válida com frontmatter, instruções operacionais e evals realistas.",
+      "files": [],
+      "assertions": [
+        { "name": "SKILL.md exists", "type": "file_exists", "path": "skills/skill-name/SKILL.md" }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Tenho uma Skill que quase nunca é acionada. Revise a descrição e proponha testes positivos e negativos para melhorar os gatilhos sem aumentar falsos positivos.",
+      "expected_output": "Diagnóstico da descrição e conjunto de consultas positivas/negativas para revisão humana.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Compare uma execução com Skill e outra sem Skill, identifique diferenças de qualidade e custo e recomende a próxima iteração.",
+      "expected_output": "Comparação baseada em evidências, métricas disponíveis e recomendações sem inventar resultados.",
+      "files": []
+    }
+  ]
+}

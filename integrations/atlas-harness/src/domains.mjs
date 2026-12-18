@@ -21,12 +21,12 @@ export function createDomain({ domain = 'all', workspace, shell, headless = fals
       const shellName = process.platform === 'win32' ? 'PowerShell' : 'Bash';
       registry.register({
         ...terminal,
-        description: `Run one ${shellName} command in the authorized workspace. Use this terminal tool for creating and editing files, running tests/builds, and checking results. Commands run under the workspace root or the supplied cwd. The harness asks for approval before execution.`,
+        description: `Run one short, non-interactive ${shellName} command in the authorized workspace for creating/editing files, running tests/builds, and checking results. It waits up to 120 seconds and returns exit code and output; the minimal two-tool domain has no long-running process manager, so do not launch servers/watchers here. The harness asks for approval.`,
         input_schema: {
           ...terminal.input_schema,
           properties: {
             ...terminal.input_schema.properties,
-            command: { type: 'string', description: `A complete ${shellName} command. Keep it focused on the user’s task and use workspace-relative paths.` },
+            command: { type: 'string', description: `A complete ${shellName} command using that shell's syntax, not a different shell. Keep it focused, use workspace-relative paths, and avoid starting long-running/background processes.` },
             cwd: { type: 'string', description: 'Optional workspace-relative directory; defaults to the project root.' },
           },
         },

@@ -1,18 +1,27 @@
 {
-  "name": "atlas-agent-harness",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "description": "Atlas local agent harness and chat UI built around Ollama tool calling",
-  "engines": { "node": ">=22" },
-  "scripts": {
-    "start": "node src/cli.mjs",
-    "web": "node src/web-server.mjs",
-    "browser:install": "playwright install chromium",
-    "test": "node --test"
-  },
-  "dependencies": {
-    "playwright": "^1.56.0",
-    "undici": "^7.30.2"
-  }
+    "name": "atlas-agent-harness",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "description": "Atlas local agent harness and chat UI built around Ollama tool calling",
+    "engines": {
+        "node": ">=22"
+    },
+    "scripts": {
+        "start": "node src/cli.mjs",
+        "web": "node src/web-server.mjs",
+        "browser:install": "playwright install chromium",
+        "test": "node --test"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/client": "^2.5.0",
+        "pdfjs-dist": "^6.5.438",
+        "playwright": "^1.56.0",
+        "undici": "^7.30.2",
+        "yaml": "^2.9.1"
+    },
+    "devDependencies": {
+        "@modelcontextprotocol/server": "^2.5.0",
+        "zod": "^4.6.7"
+    }
 }

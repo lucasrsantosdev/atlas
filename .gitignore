@@ -17,3 +17,8 @@
 !/assets/branding/atlas agentes.png
 !/assets/branding/atlas-mini-concept.png
 !/assets/branding/atlas-mini-girl.png
+
+# Atlas Agent Harness integration
+!/integrations/
+/integrations/*
+!/integrations/atlas-harness/
