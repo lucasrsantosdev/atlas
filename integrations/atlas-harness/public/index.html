@@ -54,7 +54,7 @@
         </div>
         <div class="message-list hidden" id="message-list"></div>
         <div class="activity-panel hidden" id="activity-panel">
-          <div class="activity-heading"><span class="pulse-dot"></span><span id="activity-title">Atlas está trabalhando</span><button id="cancel-task" class="stop-button">Parar</button></div>
+          <div class="activity-heading"><span class="pulse-dot"></span><span id="activity-title">Atlas está trabalhando</span><div class="work-actions"><button id="pause-task" class="work-icon-button pause-icon" type="button" aria-label="Pausar tarefa" title="Pausar tarefa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button><button id="stop-task" class="work-icon-button stop-icon hidden" type="button" aria-label="Parar tarefa" title="Parar tarefa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button><button id="resume-task" class="work-icon-button resume-icon hidden" type="button" aria-label="Retomar checkpoint e zerar tokens" title="Retomar checkpoint e zerar tokens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></button><button id="toggle-work-block" class="work-icon-button toggle-work-icon" type="button" aria-label="Recolher bloco de trabalho" title="Recolher bloco de trabalho" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div>
           <div class="streaming-response hidden" id="streaming-response" aria-live="off">
             <div class="streaming-response-label">Resposta em geração</div>
             <div class="streaming-response-text" id="streaming-response-text"></div>
@@ -65,7 +65,12 @@
 
       <footer class="composer-wrap">
         <div class="composer" id="composer">
-          <textarea id="message-input" rows="2" placeholder="Pergunte qualquer coisa ao Atlas..." aria-label="Mensagem"></textarea>
+          <div class="attachment-preview hidden" id="attachment-preview" aria-live="polite"></div>
+          <div class="composer-input-row">
+            <button class="attach-image-button" id="attach-file" type="button" aria-label="Anexar arquivos" title="Anexar ate 10 arquivos de qualquer tipo; imagens tambem sao aceitas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 12.5 6.8-6.8a3.2 3.2 0 0 1 4.5 4.5l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.2-8.2"></path></svg></button>
+            <input id="file-input" type="file" accept="*/*" multiple hidden>
+            <textarea id="message-input" rows="2" placeholder="Pergunte qualquer coisa ao Atlas..." aria-label="Mensagem"></textarea>
+          </div>
           <div class="composer-bottom">
             <div class="composer-controls">
               <div class="mode-switch" role="tablist" aria-label="Modo de conversa">
@@ -77,10 +82,10 @@
               <label class="control-select" id="approval-control"><span>Aprovação</span><select id="approval-select" aria-label="Modo de aprovação"><option value="selective">Só o necessário</option><option value="each">Perguntar em cada ação</option><option value="auto">Aprovar tudo</option></select></label>
               <label class="cycles-control" id="cycles-control"><span>Ciclos</span><input id="cycles-input" type="number" min="1" max="200" value="25" aria-label="Limite de ciclos"></label>
             </div>
-            <div class="composer-actions"><span class="composer-hint" id="composer-hint">Enter para enviar · Shift+Enter para nova linha</span><button class="send-button" id="send-button" aria-label="Enviar mensagem"><span>Enviar</span><b>↑</b></button></div>
+            <div class="composer-actions"><span class="composer-hint" id="composer-hint">Enter para enviar · Shift+Enter para nova linha</span><button class="send-button" id="send-button" aria-label="Enviar mensagem" title="Enviar mensagem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
           </div>
         </div>
-        <div class="footer-note">O Atlas usa modelos locais pelo Ollama. Revise ações e resultados antes de confiar neles.</div>
+        <div class="footer-note">O Atlas usa modelos locais pelo Ollama. Imagens anexadas exigem um modelo com visão; revise ações e resultados antes de confiar neles.</div>
       </footer>
     </main>
   </div>
@@ -98,22 +103,54 @@
 
   <div class="modal-backdrop hidden" id="settings-modal-backdrop">
     <section class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
-      <div class="modal-header"><div><span class="modal-kicker">ATLAS LOCAL</span><h2 id="settings-modal-title">Configurações</h2></div><button class="icon-button modal-close" data-close="settings-modal-backdrop">×</button></div>
-      <div class="settings-grid">
-        <label class="field-label full-width">Endereço do Ollama<input id="setting-ollama-url" placeholder="http://localhost:11434"></label>
-        <label class="field-label">Janela-alvo do Ollama (tokens)<input id="setting-num-ctx" type="number" min="512" step="1024"></label>
-        <label class="field-label">Compactar a partir de tokens<input id="setting-compact" type="number" min="512" step="1024"></label>
-        <label class="field-label">Ciclos padrão do agente<input id="setting-cycles" type="number" min="1" max="200"></label>
-        <label class="field-label full-width">Temperatura<input id="setting-temperature" type="number" min="0" max="2" step="0.1"></label>
-        <label class="toggle-field full-width"><input id="setting-internet" type="checkbox"><span><strong>Permitir acesso à internet</strong><small>Desative para remover pesquisa web e bloquear navegação externa. O Ollama deve estar neste computador; tarefas em andamento serão paradas.</small></span></label>
-        <label class="toggle-field full-width"><input id="setting-resend-thinking" type="checkbox"><span><strong>Reenviar blocos thinking entre inferências</strong><small>Desmarque para retirar blocos thinking do contexto enviado nas próximas chamadas. O histórico salvo permanece intacto. Ativado por padrão.</small></span></label>
+      <div class="modal-header"><div><span class="modal-kicker">ATLAS LOCAL</span><h2 id="settings-modal-title">Configurações</h2></div><button class="icon-button modal-close" data-close="settings-modal-backdrop" aria-label="Fechar configurações">×</button></div>
+      <div class="settings-layout">
+        <div class="settings-content">
+          <section class="settings-page" id="settings-page-general">
+            <div class="settings-page-heading"><h3>Gerais</h3><p>Configure o modelo local, contexto e comportamento do Atlas.</p></div>
+            <div class="settings-grid">
+              <label class="field-label full-width">Endereço do Ollama<input id="setting-ollama-url" placeholder="http://localhost:11434"></label>
+              <label class="field-label">Janela-alvo do Ollama (tokens)<input id="setting-num-ctx" type="number" min="512" step="1024"></label>
+              <label class="field-label">Compactar a partir de tokens<input id="setting-compact" type="number" min="512" step="1024"></label>
+              <label class="field-label">Ciclos padrão do agente<input id="setting-cycles" type="number" min="1" max="200"></label>
+              <label class="field-label full-width">Temperatura<input id="setting-temperature" type="number" min="0" max="2" step="0.1"></label>
+              <label class="toggle-field full-width"><input id="setting-internet" type="checkbox"><span><strong>Permitir acesso à internet</strong><small>Desative para remover pesquisa web e bloquear navegação externa. O Ollama deve estar neste computador; tarefas em andamento serão paradas.</small></span></label>
+              <label class="toggle-field full-width"><input id="setting-resend-thinking" type="checkbox"><span><strong>Reenviar blocos thinking entre inferências</strong><small>Desmarque para retirar blocos thinking do contexto enviado nas próximas chamadas. O histórico salvo permanece intacto. Ativado por padrão.</small></span></label>
+            </div>
+            <p class="settings-note">A janela configurada é enviada ao Ollama em cada inferência. A geração usa <code>num_predict: -1</code>, sem teto fixo de saída; ela ainda fica limitada pela janela de contexto e pelos ciclos e tokens totais da tarefa. Confira o contexto carregado com <code>ollama ps</code>. O limite de ciclos pode ser ajustado na barra da conversa; o padrão é 25.</p>
+          </section>
+          <section class="settings-page hidden" id="settings-page-skills">
+            <div class="settings-page-heading"><h3>Skills</h3><p>Gerencie as instruções, recursos e scripts que o Atlas pode carregar durante as tarefas.</p></div>
+            <div class="skills-toolbar"><div><strong id="skills-count">Carregando Skills…</strong><small>As alterações valem para novas tarefas.</small></div><div class="skills-toolbar-actions"><button class="secondary-button" id="refresh-skills" type="button">↻ Atualizar</button><button class="primary-button" id="show-install-skill" type="button">+ Adicionar Skill</button></div></div>
+            <div class="skill-install-panel hidden" id="skill-install-panel">
+              <div class="skill-install-heading"><strong>Adicionar uma Skill</strong><span>Instale de um repositório Git ou conecte uma pasta existente.</span></div>
+              <label class="field-label">Origem da Skill<select id="skill-install-source"><option value="git">Repositório Git</option><option value="local">Diretório local</option></select></label>
+              <div id="skill-git-fields" class="skill-install-fields">
+                <label class="field-label">URL HTTPS do repositório<input id="skill-git-url" type="url" placeholder="https://github.com/usuario/repositorio.git"></label>
+                <label class="field-label">Branch (opcional)<input id="skill-git-branch" type="text" placeholder="main"></label>
+              </div>
+              <div id="skill-local-fields" class="skill-install-fields hidden">
+                <label class="field-label">Caminho absoluto da pasta<input id="skill-local-path" type="text" placeholder="C:\Users\Admin\Projetos\minhas-skills"></label>
+                <small class="skill-install-help">Informe a pasta que contém um arquivo SKILL.md ou uma coleção de pastas de Skills.</small>
+              </div>
+              <div class="skill-install-error" id="skill-install-error" role="alert"></div>
+              <div class="skill-install-actions"><button class="secondary-button" id="cancel-install-skill" type="button">Cancelar</button><button class="primary-button" id="install-skill" type="button">Clonar e instalar</button></div>
+            </div>
+            <div class="skills-list" id="skills-list"><div class="skills-loading">Buscando Skills disponíveis…</div></div>
+            <p class="settings-note">Desativar uma Skill impede que ela seja apresentada ao modelo e que seus scripts sejam chamados em novas tarefas. Os arquivos originais não são removidos nem modificados. Scripts de terceiros continuam executando com as permissões do usuário do Windows; revise-os antes de autorizar.</p>
+          </section>
+        </div>
+        <nav class="settings-nav" aria-label="Seções das configurações">
+          <span class="settings-nav-label">PREFERÊNCIAS</span>
+          <button class="settings-nav-item active" type="button" data-settings-page="general"><span>⚙</span> Gerais</button>
+          <button class="settings-nav-item" type="button" data-settings-page="skills"><span>✳</span> Skills</button>
+        </nav>
       </div>
-      <p class="settings-note">A janela configurada é enviada ao Ollama em cada inferência. A geração usa <code>num_predict: -1</code>, sem teto fixo de saída; ela ainda fica limitada pela janela de contexto e pelos ciclos e tokens totais da tarefa. Confira o contexto carregado com <code>ollama ps</code>. O limite de ciclos pode ser ajustado na barra da conversa; o padrão é 25.</p>
       <div class="modal-error" id="settings-error"></div>
-      <div class="modal-actions"><button class="secondary-button" data-close="settings-modal-backdrop">Cancelar</button><button class="primary-button" id="save-settings">Salvar ajustes</button></div>
+      <div class="modal-actions" id="settings-general-actions"><button class="secondary-button" data-close="settings-modal-backdrop">Cancelar</button><button class="primary-button" id="save-settings">Salvar ajustes</button></div>
+      <div class="modal-actions hidden" id="settings-skills-actions"><button class="secondary-button" data-close="settings-modal-backdrop">Fechar</button></div>
     </section>
   </div>
-
   <div class="approval-backdrop hidden" id="approval-backdrop">
     <section class="approval-card" role="dialog" aria-modal="true" aria-labelledby="approval-title">
       <div class="approval-icon">!</div><div class="modal-kicker">AÇÃO DO AGENTE</div><h2 id="approval-title">Aprovar esta ação?</h2>

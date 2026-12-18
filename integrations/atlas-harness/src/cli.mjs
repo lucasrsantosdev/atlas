@@ -5,7 +5,10 @@ import { resolve } from 'node:path';
 import { OllamaChatClient } from './model-client.mjs';
 import { DEFAULT_SYSTEM, runAgent } from './agent.mjs';
 import { createDomain } from './domains.mjs';
+import { executionEnvironmentContext, shutdownManagedProcesses } from './coding-tools.mjs';
 import { SessionStore } from './session-store.mjs';
+import { SkillRuntime } from './skills/skill-runtime.mjs';
+import { McpClientManager } from './mcp/mcp-client.mjs';
 
 function parseArgs(argv) {
   const options = {};
@@ -40,6 +43,18 @@ const { registry, browser } = createDomain({
   workspace,
   shell: options.shell || process.env.OLLAMA_AGENT_SHELL,
 });
+const skillRuntime = domain === 'terminal-media' ? null : new SkillRuntime({ workspace });
+if (skillRuntime) {
+  await skillRuntime.discover();
+  skillRuntime.registerTools(registry);
+}
+const mcpManager = domain === 'terminal-media' ? null : new McpClientManager({ registry, workspace });
+if (mcpManager) {
+  const mcpStatus = await mcpManager.connectConfiguredServers();
+  mcpManager.registerMetaTools();
+  if (mcpStatus.connected.length) stdout.write(`MCP connected: ${mcpStatus.connected.join(', ')}\n`);
+  for (const issue of mcpStatus.diagnostics) stdout.write(`[MCP warning] ${issue.server}: ${issue.error || issue.stderr || issue.resources || issue.prompts}\n`);
+}
 const costRates = {
   inputUsdPerMillion: nonNegativeNumber(options['price-input-per-million'], 0.10),
   outputUsdPerMillion: nonNegativeNumber(options['price-output-per-million'], 0.50),
@@ -75,8 +90,13 @@ try {
     const input = (await terminal.question('\nyou> ')).trim();
     if (!input) continue;
     if (input === '/exit') break;
+    if (input === '/skills') {
+      stdout.write(skillRuntime?.list().map(skill => `- ${skill.name}: ${skill.description} [${skill.origin}]`).join('\n') || 'Skills are unavailable in this domain.');
+      stdout.write('\n');
+      continue;
+    }
     if (input === '/help') {
-      stdout.write('Commands: /help, /exit. Domains: --domain=coding|web|all|terminal-media (default: all). Context/generation sent to Ollama: --num-ctx=<tokens>, num_predict=-1 (no fixed output cap). Context compaction: --compact-at=90000. Phases: --max-phase-steps=6 --max-phase-tokens=60000. Cost comparison: --price-input-per-million=0.10 --price-output-per-million=0.50 --long-context-multiplier=5. Resume with --resume=<session-id> and the same domain.\n');
+      stdout.write('Commands: /help, /skills, /exit. Domains: --domain=coding|web|all|terminal-media (default: all). Context/generation sent to Ollama: --num-ctx=<tokens>, num_predict=-1 (no fixed output cap). Context compaction: --compact-at=90000. Phases: --max-phase-steps=6 --max-phase-tokens=60000. Cost comparison: --price-input-per-million=0.10 --price-output-per-million=0.50 --long-context-multiplier=5. Resume with --resume=<session-id> and the same domain.\n');
       continue;
     }
     session.budget = { steps: 0, tokens: 0 };
@@ -86,7 +106,7 @@ try {
       client,
       model: session.model,
       registry,
-      system: `${DEFAULT_SYSTEM}${domainInstructions}`,
+      system: `${DEFAULT_SYSTEM}${domainInstructions}${skillRuntime?.systemInstructions() || ''}${mcpManager?.systemInstructions() || ''}${skillRuntime ? (await Promise.all(skillRuntime.explicitNames(input).map(name => skillRuntime.activate(name)))).join('\n\n') : ''}${domain === 'web' ? '' : executionEnvironmentContext(workspace, options.shell || process.env.OLLAMA_AGENT_SHELL, { processManagement: domain !== 'terminal-media' })}`,
       history: session.messages,
       goal: input,
       io,
@@ -140,4 +160,6 @@ try {
 } finally {
   terminal.close();
   await browser?.close();
+  await mcpManager?.close();
+  await shutdownManagedProcesses();
 }

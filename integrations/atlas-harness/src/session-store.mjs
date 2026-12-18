@@ -45,6 +45,7 @@ export class SessionStore {
           mode: session.mode || 'agent',
           domain: session.domain || 'all',
           status: session.status || 'idle',
+          activeTaskId: session.activeTaskId || null,
           updatedAt: session.updatedAt,
         });
       } catch { /* Ignore incomplete or corrupt session files in the sidebar. */ }

@@ -2008,3 +2008,40 @@ como uma frente paralela de evolucao tecnologica.
 
 A integracao entre identidade, memoria, Mosaic e agentes
 sera desenvolvida progressivamente durante a pre-incubacao.
+# Integração Agent Harness
+
+O ATLAS.IA incorpora o **Atlas Agent Harness**, desenvolvido por **Igor Santos**, como integração independente em `integrations/atlas-harness/`.
+
+O Harness fornece uma interface de agente local baseada em Ollama, ferramentas com schemas validados e aprovações explícitas, browser Playwright, gestão de processos, continuidade de tarefas e anexos.
+
+## Agent Skills
+
+- Descoberta de Skills `SKILL.md` no workspace, diretórios de usuário, configurações e manifests compatíveis.
+- Ativação sob demanda por `@nome-da-skill` ou ferramenta do agente.
+- Leitura de recursos com confinamento por diretório real e bloqueio de traversal/symlinks externos.
+- Execução de scripts com argumentos separados, timeout e limite de saída, sujeita a aprovação.
+- Gestão web para inventário, ativação/desativação e instalação validada por Git HTTPS ou caminho local.
+
+## Model Context Protocol (MCP)
+
+- Conexão explícita a servidores MCP por STDIO ou Streamable HTTP.
+- HTTP remoto exige HTTPS; loopback HTTP é aceito.
+- Ferramentas MCP recebem namespace próprio no registry e aprovação por padrão.
+- Só ferramentas explicitamente listadas em `autoApproveTools` podem dispensar aprovação adicional.
+- Recursos e prompts MCP são acessíveis pelas ferramentas meta do Harness.
+- Falha ao conectar a servidor configurado gera diagnóstico sem derrubar o Harness.
+
+## Execução
+
+Requisitos: Node.js 22+ e Ollama local com modelo instalado.
+
+```powershell
+cd integrations\atlas-harness
+npm install
+npm test
+npm run web
+```
+
+Abra `http://127.0.0.1:4173`. Para configurar servidores MCP, crie `.atlas/mcp.json` no workspace ou `~/.atlas/mcp.json` no perfil do usuário. A documentação completa está em `docs/SKILLS_AND_MCP.md`.
+
+> Feito e criado por Igor Santos.

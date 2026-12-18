@@ -2,3 +2,11 @@ node_modules/
 .agent-harness/
 .env
 *.log
+.atlas/mcp.json
+**/.atlas/mcp.json
+*-workspace/
+feedback.json
+.atlas/skills.json
+node_modules/
+.agent-harness/
+.atlas/

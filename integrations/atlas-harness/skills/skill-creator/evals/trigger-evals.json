@@ -1,0 +1,102 @@
+[
+  {
+    "id": 1,
+    "query": "Transforme o fluxo de revisão de propostas que definimos em uma Skill reutilizável, com SKILL.md, referências e critérios de sucesso.",
+    "should_trigger": true
+  },
+  {
+    "id": 2,
+    "query": "Tenho um procedimento que repito toda semana no Atlas. Faça uma entrevista rápida, capture as etapas e transforme isso em uma Agent Skill.",
+    "should_trigger": true
+  },
+  {
+    "id": 3,
+    "query": "Minha Skill quase nunca é selecionada. Analise o frontmatter e proponha uma descrição com gatilhos mais claros, sem aumentar falsos positivos.",
+    "should_trigger": true
+  },
+  {
+    "id": 4,
+    "query": "Quero medir se a Skill de análise realmente melhora o resultado. Crie prompts de avaliação, rode baseline e with-skill e compare tokens e qualidade.",
+    "should_trigger": true
+  },
+  {
+    "id": 5,
+    "query": "Importe essa Skill que baixei para Claude Code, preserve os metadados desconhecidos e identifique hooks ou ferramentas que o Atlas não suporta.",
+    "should_trigger": true
+  },
+  {
+    "id": 6,
+    "query": "Crie 10 consultas positivas e 10 negativas para testar quando a skill de automação deve ser ativada, incluindo casos próximos que não devem disparar.",
+    "should_trigger": true
+  },
+  {
+    "id": 7,
+    "query": "Compare a iteração 1 e a 2 desta Skill, leia o feedback humano e melhore as instruções sem ficar preso aos exemplos.",
+    "should_trigger": true
+  },
+  {
+    "id": 8,
+    "query": "Empacote a Skill aprovada em um arquivo .skill e valide se o SKILL.md e as referências estão corretos.",
+    "should_trigger": true
+  },
+  {
+    "id": 9,
+    "query": "Converta as instruções deste repositório em uma Skill com scripts reutilizáveis, referências e templates na pasta assets.",
+    "should_trigger": true
+  },
+  {
+    "id": 10,
+    "query": "Faça uma avaliação quantitativa da descrição da Skill, com divisão treino e teste, repetição das consultas e análise de falsos positivos.",
+    "should_trigger": true
+  },
+  {
+    "id": 11,
+    "query": "Use a Skill PPTAgent que já está instalada para montar uma apresentação de 12 slides sobre IA.",
+    "should_trigger": false
+  },
+  {
+    "id": 12,
+    "query": "Só quero saber quais Skills existem na pasta ~/.claude/skills. Liste os nomes e descrições, sem modificar nada.",
+    "should_trigger": false
+  },
+  {
+    "id": 13,
+    "query": "Corrija esse erro de sintaxe no meu script Python e rode os testes unitários.",
+    "should_trigger": false
+  },
+  {
+    "id": 14,
+    "query": "Configure um servidor MCP de filesystem para o Atlas e explique como conectar via stdio.",
+    "should_trigger": false
+  },
+  {
+    "id": 15,
+    "query": "Escreva uma consulta SQL para contar pedidos por mês. É uma tarefa pontual, não precisa virar workflow.",
+    "should_trigger": false
+  },
+  {
+    "id": 16,
+    "query": "Gere uma imagem de um robô futurista com fundo transparente.",
+    "should_trigger": false
+  },
+  {
+    "id": 17,
+    "query": "Leia este SKILL.md e faça um resumo dos principais tópicos, sem editar nem avaliar a Skill.",
+    "should_trigger": false
+  },
+  {
+    "id": 18,
+    "query": "Execute a Skill de análise que já existe para revisar estes logs e me entregue o relatório.",
+    "should_trigger": false
+  },
+  {
+    "id": 19,
+    "query": "Adicione o comando npm run build no package.json e corrija o script de inicialização.",
+    "should_trigger": false
+  },
+  {
+    "id": 20,
+    "query": "Pesquise a versão mais recente da especificação MCP e explique o que mudou.",
+    "should_trigger": false
+  }
+]

@@ -164,3 +164,24 @@ test('halts before a model call beyond the task step budget', async () => {
   assert.equal(client.requests.length, 1);
   assert.equal(result.budget.steps, 1);
 });
+
+test('preserves partial streamed response in the checkpoint when inference fails', async () => {
+  const history = [];
+  const checkpoints = [];
+  const client = {
+    async createMessage(request) {
+      request.onStream({ type: 'text_delta', text: 'Partial answer that should survive the connection failure.' });
+      throw new Error('connection reset');
+    },
+  };
+  const result = await runAgent({
+    client, model: 'qwen2.5:3b', registry: emptyRegistry(), history,
+    goal: 'Complete the current task.', streamResponses: true,
+    limits: { maxInferenceRetries: 0 },
+    onCheckpoint: async checkpoint => checkpoints.push(checkpoint),
+  });
+  assert.equal(result.status, 'paused');
+  assert.ok(history.some(message => message.role === 'assistant' && message.content?.[0]?.text?.includes('Partial answer')));
+  assert.ok(history.some(message => message.role === 'user' && message.atlasContinuation && /CONTINUACAO INTERNA/.test(message.content)));
+  assert.equal(checkpoints.at(-1).status, 'paused');
+});
